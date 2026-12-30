@@ -35,17 +35,18 @@ async function launch(name) {
   if (!e) { await shot('no-icon'); throw new Error('主畫面和程式清單都沒有圖示 ' + name); } await e.click(); await sleep(5000);
 }
 const quit = async () => { await home(); adb(`am force-stop ${CH}`); for (const p of adb('pm list packages').split('\n').filter(x => /webapk/.test(x))) adb(`am force-stop ${p.replace('package:', '').trim()}`); await sleep(1000); };
+async function newFamily(n) { await tap('＋ 新增家庭'); await has('家庭名稱'); await sleep(1500); const l = await d.$$('//android.widget.EditText'), f = l[await l.length - 2]; await f.click(); await f.setValue(n); await sleep(1500); await shot('keyboard'); if (!await seek(eq('儲存'), 1500)) { console.log('   鍵盤蓋住儲存，先收鍵盤'); await d.hideKeyboard().catch(() => {}); await sleep(800); } await tap('儲存'); }
 const res = [];
 async function T(n, f) { try { await f(); console.log('PASS', n); res.push(['PASS', n]); } catch (e) { console.log('FAIL', n, '\n   ', String(e.message).split('\n')[0]); res.push(['FAIL', n]); await shot('FAIL'); } }
 const N = '王母宮示範';
 await T('加到主畫面，從圖示打開，沒有網址列', async () => { await addHome(DEMO, N); await launch(N); await shot('standalone'); await has('進入示範版'); console.log('   安裝成 App：', /webapk/.test(adb('pm list packages'))); if ((await d.$$('//*[contains(@resource-id,"url_bar")]').length)) throw new Error('有網址列'); });
 await T('登入後看到會員清單；關掉重開不用再登入', async () => { await tap('進入示範版'); await has('尤大寶', 15000); await quit(); await launch(N); await has('尤大寶', 15000); await shot('members'); });
-await T('新增家庭：鍵盤輸入中文，存好後不誤跳提醒', async () => { await tap('＋ 新增家庭'); const f = await seek('//android.widget.EditText'); await f.click(); await f.setValue('測試家'); await sleep(1500); await shot('keyboard'); await tapScroll('儲存'); await has('成員 0 人'); });
+await T('新增家庭：鍵盤輸入中文，存好後不誤跳提醒', async () => { await newFamily('測試家'); await has('成員 0 人'); });
 await T('名冊：產生、下載、分享選單、存到手機', async () => { await quit(); await launch(N); await tap('更多'); await tap('名冊'); await tap('產生全部名冊'); await has('沒有列入', 15000); await (await d.$$(eq('下載')))[0].click(); await sleep(700); await has('名冊已準備好'); await shot('roster-ready'); await tap('列印、傳送或儲存'); await sleep(3000); await shot('roster-share'); adb('input keyevent BACK'); await sleep(1500); await tap('存到這支手機'); await sleep(5000); await shot('roster-save'); const l = adb('ls /sdcard/Download'); console.log('   下載資料夾：', l); if (!/\.pdf/.test(l)) throw new Error('下載資料夾沒有 PDF'); });
 await T('電話旁的撥號按鈕會開到電話程式，不會直接撥出', async () => { await quit(); await launch(N); await tap('尤大寶'); await has('打電話'); await shot('member'); await tap('打電話'); await sleep(3000); await shot('dial'); const f = adb("dumpsys window | grep mCurrentFocus"); console.log('   目前畫面', f); if (!/dialer/i.test(f)) throw new Error('沒有開到電話程式'); });
 await T('飛航模式：關掉重開看得到資料、能新增、收款停用；恢復後自動上傳', async () => {
   await quit(); adb('cmd connectivity airplane-mode enable'); await sleep(4000);
-  try { await launch(N); await has('尤大寶', 15000); await has('離線'); await shot('offline'); await tap('＋ 新增家庭'); const f = await seek('//android.widget.EditText'); await f.click(); await f.setValue('測試離線家'); await tapScroll('儲存'); await has('離線 1'); await shot('offline-queued'); await quit(); await launch(N); await has('離線 1', 15000); await shot('offline-reopen'); }
+  try { await launch(N); await has('尤大寶', 15000); await has('離線'); await shot('offline'); await newFamily('測試離線家'); await has('離線 1'); await shot('offline-queued'); await quit(); await launch(N); await has('離線 1', 15000); await shot('offline-reopen'); }
   finally { adb('cmd connectivity airplane-mode disable'); await sleep(15000); }
   await shot('online-again'); if (await seek(like('離線 1', '待上傳 1'), 1000)) throw new Error('恢復網路後沒有自動上傳');
 });
