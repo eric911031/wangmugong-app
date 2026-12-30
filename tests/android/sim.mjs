@@ -76,9 +76,9 @@ await T('名冊：產生、下載、分享選單、存到手機', async () => { 
 await T('電話旁的撥號按鈕會開到電話程式，不會直接撥出', async () => { await quit(); await launch(N); await tap('尤大寶'); await has('打電話'); await shot('member'); await tap('打電話'); await sleep(3000); await shot('dial'); const f = adb("dumpsys window | grep mCurrentFocus"); console.log('   目前畫面', f); if (!/dialer/i.test(f)) throw new Error('沒有開到電話程式'); });
 await T('飛航模式：關掉重開看得到資料、能新增、收款停用；恢復後自動上傳', async () => {
   await quit(); adb('cmd connectivity airplane-mode enable'); await sleep(4000);
-  try { await launch(N); await has('尤大寶', 15000); await has('離線'); await shot('offline'); await newFamily('測試離線家'); await text('離線 1'); await shot('offline-queued'); await quit(); await launch(N); await text('離線 1', 15000); await tap('測試離線家').catch(() => {}); await shot('offline-reopen'); }
+  try { await launch(N); await has('尤大寶', 15000); await has('離線'); await shot('offline'); await newFamily('測試補送家'); await text('離線 1'); await shot('offline-queued'); await quit(); await launch(N); await text('離線 1', 15000); await tap('測試補送家').catch(() => {}); await shot('offline-reopen'); }
   finally { adb('cmd connectivity airplane-mode disable'); await sleep(15000); }
-  await shot('online-again'); const b = await ev('document.body.innerText'); if (/離線|待上傳 \d/.test(b)) throw new Error('恢復網路後沒有自動上傳');
+  await shot('online-again'); const b = await ev("document.querySelector('.hdr').innerText"); console.log('   恢復後標題列', b.replace(/\\n/g, ' ')); await cdp('Runtime.evaluate', { expression: "location.hash = '#/queue'" }); await sleep(1500); console.log('   待上傳頁', (await ev("document.querySelector('main').innerText")).slice(0, 80)); if (/離線|待上傳 \d/.test(b)) throw new Error('恢復網路後沒有自動上傳');
 });
 await T('測試版登入：主畫面 App 的 Google 按鈕與備用方式會開到 Google', async () => {
   await quit(); await addHome(LIVE, '王母宮報名'); await launch('王母宮報名'); await sleep(4000); await shot('live'); const g = await seek('//android.widget.Button[contains(@text,"Google")]', 5000); console.log('   Google 按鈕', g && await g.getText()); if (g) await g.click(); else adb('input tap 540 1134'); await sleep(8000); await shot('live-popup'); await quit(); await launch('王母宮報名'); await tap('上面的按鈕沒反應，換一種方式登入'); await sleep(8000); await shot('live-redirect');
