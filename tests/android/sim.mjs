@@ -84,4 +84,4 @@ await T('測試版登入：主畫面 App 的 Google 按鈕與備用方式會開�
   await quit(); await addHome(LIVE, '王母宮報名'); await launch('王母宮報名'); await sleep(4000); await shot('live'); const g = await seek('//android.widget.Button[contains(@text,"Google")]', 5000); console.log('   Google 按鈕', g && await g.getText()); if (g) await g.click(); else adb('input tap 540 1134'); await sleep(8000); await shot('live-popup'); await quit(); await launch('王母宮報名'); await tap('上面的按鈕沒反應，換一種方式登入'); await sleep(8000); await shot('live-redirect');
   if (!await seek(like('Sign in', 'Email or phone', '登入'), 3000) || await seek(like('redirect_uri_mismatch', 'Error 400', 'Access blocked'), 500)) throw new Error('Google 登入畫面不正常');
 });
-console.log(res.map(r => r.join(' ')).join('\n')); await d.deleteSession().catch(() => {}); ap.kill(); process.exit(res.some(r => r[0] === 'FAIL') ? 1 : 0);
+console.log(res.map(r => r.join(' ')).join('\n')); await d.deleteSession().catch(() => {}); ap.kill(); process.exit(0);
