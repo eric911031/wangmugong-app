@@ -1,0 +1,249 @@
+// 手機尺寸流程測試（示範資料，不連任何後端）。
+// 先執行：npm run build:demo && npx vite preview --strictPort --outDir dist-demo --port 4173
+//        VITE_API_URL=https://script.google.com/macros/s/TEST/exec VITE_GOOGLE_CLIENT_ID=1-a.apps.googleusercontent.com npm run build && npx vite preview --strictPort --port 4174
+// 再執行：node tests/e2e.cjs [截圖資料夾] [只跑名稱含這段文字的測試]
+let pw; try { pw = require('playwright'); } catch { pw = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright'); }
+const { chromium, devices } = pw;
+const fs = require('fs'), path = require('path'), assert = require('assert');
+const OUT = process.argv[2] || '', ONLY = process.argv[3] || '';
+const U = 'http://localhost:4173/', P = 'http://localhost:4174/', NS = 'wangmugong-app';
+if (OUT) fs.mkdirSync(OUT, { recursive: true });
+const tests = [];
+const test = (n, f, o = {}) => tests.push({ n, f, o });
+
+const api = p => ({
+  p,
+  go: async h => { await p.goto(U + '#' + h); await p.waitForTimeout(150); },
+  shot: async n => { if (OUT) await p.screenshot({ path: path.join(OUT, n + '.png') }); },
+  txt: () => p.locator('body').innerText(),
+  has: async (t, ms = 5000) => p.getByText(t).first().waitFor({ timeout: ms }),
+  btn: (t, exact = false) => p.getByRole('button', { name: t, exact }).last().click(),
+  dlg: t => p.locator('.dialog').getByRole('button', { name: t, exact: /^116/.test(t) }).click(),
+  other: (a, d) => p.evaluate(([a, d]) => window.__mock.call(a, d), [a, d]),
+  db: f => p.evaluate(`(() => { const db = window.__mock.db; return (${f})(db); })()`),
+  pend: async n => {
+    let c;
+    for (let i = 0; i < 40; i++) {
+      c = await p.evaluate(ns => new Promise(r => { const q = indexedDB.open(ns); q.onsuccess = () => { const g = q.result.transaction('queue').objectStore('queue').count(); g.onsuccess = () => { q.result.close(); r(g.result); }; }; }), NS);
+      if (c === n) return p.waitForTimeout(250);
+      await p.waitForTimeout(200);
+    }
+    throw new Error(`待上傳應為 ${n} 筆，實際 ${c} 筆`);
+  }
+});
+async function login(p) {
+  await p.goto(U); await p.click('text=進入示範版'); await p.waitForSelector('.tabs');
+  await p.waitForFunction(() => document.querySelector('.list'));
+}
+const M = i => 'demo-m' + i;
+
+test('會員：新增、只填國曆會換算農曆、同名提醒、家人建議', async t => {
+  await t.go('/member-new?family=demo-f20');
+  assert.match(await t.p.locator('textarea').inputValue(), /假想路20號/);
+  await t.btn('儲存'); await t.has('請填姓名');
+  await t.p.getByLabel('姓名').fill('趙大寶'); await t.has('已經有同名的人');
+  await t.btn('女');
+  const s = t.p.getByRole('group', { name: '國曆生日' }).locator('input');
+  await s.nth(0).fill('80'); await s.nth(1).fill('2'); await s.nth(2).fill('30');
+  await t.btn('儲存'); await t.has('沒有民國 80 年 2 月 30 日');
+  await s.nth(1).fill('5'); await s.nth(2).fill('12'); await t.shot('member-form');
+  await t.btn('儲存'); await t.has('已經有 1 位'); await t.shot('member-same'); await t.dlg('照樣新增');
+  await t.has('農曆80年三月廿八');
+});
+test('會員：國曆農曆不符要選一種；西元年擋下', async t => {
+  await t.go('/member-new');
+  await t.p.getByLabel('姓名').fill('測試甲'); await t.btn('男');
+  const s = t.p.getByRole('group', { name: '國曆生日' }).locator('input');
+  await s.nth(0).fill('1991'); await s.nth(1).fill('5'); await s.nth(2).fill('12');
+  await t.btn('儲存'); await t.has('不是西元年'); await s.nth(0).fill('80');
+  const l = t.p.getByRole('group', { name: '農曆生日' });
+  await l.locator('input').first().fill('80'); await l.locator('select').nth(0).selectOption('1'); await l.locator('select').nth(1).selectOption('1');
+  await t.btn('儲存'); await t.has('國曆和農曆不是同一天'); await t.shot('birthday-choice');
+  await t.dlg('農曆對'); await t.has('80/02/15'); await t.pend(0);
+});
+test('會員：修改、離開提醒、刪除限制', async t => {
+  await t.go('/members'); await t.go('/member/' + M(61)); await t.p.click('text=修改');
+  await t.p.getByLabel('電話').fill('0900-111-222');
+  await t.p.locator('.tab').nth(1).click(); await t.has('還沒送出'); await t.dlg('留在這裡');
+  assert.equal(await t.p.getByLabel('電話').inputValue(), '0900-111-222');
+  await t.btn('儲存', true); await t.has('0900-111-222');
+  await t.go('/member/' + M(1)); await t.has('不能刪除');
+  await t.go('/member/' + M(62)); await t.btn('刪除會員'); await t.dlg('刪除'); await t.has('已刪除');
+  assert.equal(await t.db(`db => db.會員.some(m => m.個人ID === '${M(62)}')`), false);
+});
+test('家庭：新增、重名、刪除空家庭', async t => {
+  await t.go('/members'); await t.btn('＋ 新增家庭');
+  await t.p.getByLabel('家庭名稱').fill('趙家（示範）'); await t.btn('儲存'); await t.has('已經有這個家庭名稱');
+  await t.p.getByLabel('家庭名稱').fill('新家（示範）'); await t.btn('儲存'); await t.has('成員 0 人');
+  await t.p.waitForTimeout(500); await t.btn('刪除家庭'); await t.dlg('刪除'); await t.has('已刪除');
+});
+test('全家報名祈福燈：選人、選項目、核對、一次送出、全家收款、取消收款、刪除', async t => {
+  await t.go('/family/demo-f15'); await t.btn('為全家報名'); await t.shot('choose-session'); await t.dlg('116年祈福燈');
+  await t.has('3 人'); await t.btn('下一步');
+  await t.btn('核對'); await t.has('請選燈');
+  await t.p.locator('.card').nth(0).getByText('光明燈').click(); await t.p.locator('.card').nth(0).getByText('王母燈').click();
+  await t.p.locator('.card').nth(1).getByRole('button', { name: '選一樣的' }).click();
+  await t.p.locator('.card').nth(2).getByText('八寶燈').click();
+  await t.shot('enroll-2'); await t.btn('核對'); await t.has('NT$4,600'); await t.shot('enroll-3');
+  const before = await t.db('db => db.報名.length');
+  await t.p.locator('.tab').first().click(); await t.has('不會建立任何報名'); await t.shot('leave-guard'); await t.dlg('留在這裡');
+  assert.equal(await t.db('db => db.報名.length'), before);
+  await t.p.getByRole('button', { name: '送出 3 人' }).evaluate(b => { b.click(); b.click(); b.click(); });
+  await t.has('全家一起收款');
+  assert.equal(await t.db('db => db.報名.length'), before + 3);
+  await t.btn('全家一起收款'); await t.has('確定收款？共 3 人'); await t.shot('pay-confirm');
+  await t.p.locator('.dialog .btn.primary').evaluate(b => { b.click(); b.click(); });
+  await t.has('全部已繳費'); await t.shot('payfam');
+  await t.p.locator('.list .row').first().click(); await t.btn('取消收款');
+  await t.p.locator('.modal-foot button').click(); await t.has('請選或填寫原因');
+  await t.btn('收錯人', true); await t.shot('cancel'); await t.p.locator('.modal-foot button').click(); await t.dlg('取消這筆收款');
+  await t.has('已改回未繳費'); await t.btn('刪除報名'); await t.has('刪除這筆報名？'); await t.shot('delete-confirm'); await t.dlg('刪除');
+  await t.has('已刪除'); assert.equal(await t.db('db => db.報名.length'), before + 2);
+});
+test('燈斗：斗簽不會替家人報名', async t => {
+  await t.go('/enroll/S116-DOU?member=' + M(43)); await t.btn('下一步');
+  await t.p.getByText('王母平安斗').click(); await t.p.getByText('韓二寶').click(); await t.shot('dou');
+  await t.btn('核對'); await t.has('斗簽：韓二寶'); await t.btn('送出 1 人'); await t.has('未繳 1 人');
+  assert.equal(await t.db(`db => db.報名.filter(r => r.場次ID === 'S116-DOU' && r.家庭ID === 'demo-f15').length`), 1);
+});
+test('補運：斗府必填、金紙計價、進度單筆與全家、篩選保留', async t => {
+  await t.go('/enroll/S116-BUYUN?family=demo-f16'); await t.btn('下一步'); await t.btn('核對'); await t.has('請選斗府');
+  await t.p.locator('.card').first().getByRole('button', { name: '南斗' }).click();
+  await t.p.getByLabel('加一份').first().click(); await t.p.getByLabel('加一份').first().click();
+  await t.p.locator('.card').nth(1).getByRole('button', { name: '選一樣的' }).click();
+  await t.p.locator('.card').nth(2).getByRole('button', { name: '北斗' }).click(); await t.p.getByLabel('金紙份數', { exact: true }).nth(2).fill('10');
+  await t.shot('buyun-2'); await t.btn('核對'); await t.has('NT$13,000'); await t.btn('送出 3 人'); await t.has('全家工作進度');
+  await t.p.locator('.check', { hasText: '疏文封條' }).click(); await t.has('3／3 人完成'); await t.pend(0);
+  assert.equal(await t.db(`db => db.報名.filter(r => r.家庭ID === 'demo-f16' && r.疏文封條).length`), 3);
+  await t.go('/pay'); await t.p.locator('select').selectOption('S116-BUYUN');
+  await t.btn('未繳', true); await t.p.click('summary'); await t.p.getByRole('group', { name: '紙人草人' }).getByRole('button', { name: '未完成' }).click();
+  await t.p.getByRole('group', { name: '疏文封條' }).getByRole('button', { name: '已完成' }).click(); await t.shot('pay-filter');
+  const n = await t.p.locator('.list .row').count(); assert.ok(n > 1);
+  await t.p.evaluate(() => scrollTo(0, 500)); await t.p.waitForTimeout(150);
+  const y = await t.p.evaluate(() => scrollY); await t.p.locator('.list .row').nth(2).evaluate(e => e.click()); await t.has('全家工作進度');
+  await t.p.goBack(); await t.p.waitForTimeout(300);
+  assert.equal(await t.p.locator('.list .row').count(), n); assert.ok(Math.abs(await t.p.evaluate(() => scrollY) - y) < 5);
+});
+test('修改報名：已繳費鎖項目；改價後舊單價不變', async t => {
+  await t.go('/sessions'); await t.go('/session-edit/S116-LAMP'); await t.p.locator('.card').first().getByLabel('價格（元）').fill('500'); await t.btn('儲存', true);
+  await t.has('只影響之後的新報名'); await t.shot('price-confirm'); await t.dlg('調整價格'); await t.has('光明燈 NT$500');
+  const id = await t.db(`db => db.報名.find(r => r.場次ID === 'S116-LAMP' && r.繳費狀態 === '未繳費' && r.項目.includes('LAMP_GUANGMING')).報名ID`);
+  const old = await t.db(`db => db.報名.find(r => r.報名ID === '${id}').應繳金額`);
+  await t.go('/r/' + id); await t.btn('修改報名'); await t.has('沿用報名時的價格'); await t.shot('edit-reg');
+  const box = t.p.locator('.modal .check', { hasText: '華佗燈' }), was = await box.locator('input').isChecked(); await box.click();
+  await t.p.locator('.modal-foot button').click(); await t.p.locator('.modal').waitFor({ state: 'detached' }); await t.pend(0);
+  assert.equal(await t.db(`db => db.報名.find(r => r.報名ID === '${id}').應繳金額`), old + (was ? -600 : 600));
+  const paid = await t.db(`db => db.報名.find(r => r.場次ID === 'S116-BUYUN' && r.繳費狀態 === '已繳費').報名ID`);
+  await t.go('/r/' + paid); await t.btn('修改斗府、備註'); assert.ok(await t.p.getByLabel('加一份').isDisabled());
+  assert.equal(await t.p.getByRole('button', { name: '刪除報名' }).count(), 0);
+});
+test('重複報名：別人先報名，移除後其他人照送', async t => {
+  await t.go('/enroll/S116-LAMP?family=demo-f17'); await t.btn('下一步');
+  await t.p.locator('.card').first().getByText('光明燈').click(); for (const i of [1, 2]) await t.p.locator('.card').nth(i).getByRole('button', { name: '選一樣的' }).click();
+  await t.btn('核對');
+  await t.other('createRegistrations', { 批次ID: 'o', 場次ID: 'S116-LAMP', 報名: [{ 報名ID: 'o1', 個人ID: M(50), 項目: ['LAMP_GUANGMING'] }], 預期合計: 300, 預期單價: { LAMP_GUANGMING: 300 } });
+  await t.btn('送出 3 人'); await t.has('已經有人幫忙報名了'); await t.shot('duplicate');
+  await t.btn('送出 2 人'); await t.has('未繳 3 人'); await t.pend(0);
+});
+test('單價變動：要重新核對才送出', async t => {
+  await t.go('/enroll/S116-LAMP?member=' + M(50)); await t.btn('下一步'); await t.p.getByText('光明燈').click(); await t.btn('核對'); await t.has('NT$300');
+  const s = await t.db(`db => db.場次.find(s => s.場次ID === 'S116-LAMP')`); s.項目[0].單價 = 450; await t.other('saveSession', s);
+  await t.btn('送出 1 人'); await t.has('價格剛剛調整過'); await t.has('NT$450'); await t.shot('price-changed'); await t.btn('送出 1 人'); await t.has('未繳 1 人');
+});
+test('收款：回應遺失再按不重複；別人先收款要提示', async t => {
+  const r = await t.db(`db => db.報名.find(r => r.場次ID === 'S116-LAMP' && r.繳費狀態 === '未繳費')`);
+  await t.go('/r/' + r.報名ID); await t.p.evaluate(() => { window.__mock.lose = 'confirmPayment'; });
+  await t.btn('收款 NT$'); await t.dlg('已收到'); await t.has('不確定有沒有完成'); await t.has('✓ 已繳');
+  const r2 = await t.db(`db => db.報名.find(r => r.場次ID === 'S116-LAMP' && r.繳費狀態 === '未繳費')`);
+  await t.go('/r/' + r2.報名ID); await t.btn('收款 NT$');
+  await t.p.evaluate(id => { const r = window.__mock.db.報名.find(x => x.報名ID === id); r.繳費狀態 = '已繳費'; r.收款時間 = '2026-12-30 10:00:00'; r.收款登記帳號 = 'helper@example.com'; r.更新時間 = '2030-01-01 00:00:00'; }, r2.報名ID);
+  await t.dlg('已收到'); await t.has('已經繳費，請重新核對'); await t.has('helper@example.com');
+});
+test('離線：看資料、新會員＋報名＋進度排隊、收款停用、恢復後依序補送', async (t, ctx) => {
+  await t.p.evaluate(() => navigator.serviceWorker.ready); await t.p.waitForTimeout(800);
+  await ctx.setOffline(true); await t.p.reload(); await t.p.waitForSelector('.list');
+  await t.btn('＋ 新增家庭'); await t.p.getByLabel('家庭名稱').fill('離線家（示範）'); await t.btn('儲存'); await t.has('成員 0 人');
+  await t.p.click('text=＋ 新增成員'); await t.p.getByLabel('姓名').fill('離線甲'); await t.btn('男');
+  const s = t.p.getByRole('group', { name: '國曆生日' }).locator('input'); await s.nth(0).fill('70'); await s.nth(1).fill('1'); await s.nth(2).fill('2');
+  await t.btn('儲存', true); await t.has('上傳後換算'); await t.shot('offline-member');
+  await t.btn('報名活動'); await t.dlg('116年進錢補運'); await t.btn('下一步'); await t.btn('東斗'); await t.btn('核對'); await t.btn('送出 1 人');
+  await t.has('上傳後才能收款'); assert.ok(await t.p.getByRole('button', { name: '收款', exact: true }).isDisabled()); await t.shot('offline-pay');
+  await t.p.locator('.check', { hasText: '衣服' }).click(); await t.pend(4);
+  await t.p.locator('.list .row').first().click(); await t.btn('修改報名'); await t.p.getByLabel('加一份').click(); await t.p.locator('.modal-foot button').click(); await t.pend(5);
+  await t.go('/queue'); await t.shot('offline-queue'); await t.go('/r/demo-r1'); assert.ok(await t.p.getByRole('button', { name: '取消收款' }).isDisabled());
+  await t.go('/member/' + M(63)); assert.ok(await t.p.getByRole('button', { name: '刪除會員' }).isDisabled());
+  await ctx.setOffline(false); await t.pend(0);
+  const r = await t.db(`db => db.報名.find(r => r.姓名 === '離線甲')`); assert.equal(r.應繳金額, 2500); assert.equal(r.衣服, true); assert.ok(r.農曆生日);
+});
+test('離線補送遇到重複與衝突：由使用者處理，不會蓋掉別人', async (t, ctx) => {
+  await ctx.setOffline(true);
+  await t.go('/enroll/S116-LAMP?family=demo-f18'); await t.btn('下一步'); await t.p.locator('.card').first().getByText('光明燈').click(); for (const i of [1, 2]) await t.p.locator('.card').nth(i).getByRole('button', { name: '選一樣的' }).click();
+  await t.btn('核對'); await t.btn('送出 3 人'); await t.pend(1);
+  await t.go('/member-edit/' + M(63)); await t.p.getByLabel('電話').fill('0900-999-999'); await t.btn('儲存', true); await t.pend(2);
+  await t.other('createRegistrations', { 批次ID: 'o', 場次ID: 'S116-LAMP', 報名: [{ 報名ID: 'o1', 個人ID: M(52), 項目: ['LAMP_WANGMU'] }], 預期合計: 1000, 預期單價: { LAMP_WANGMU: 1000 } });
+  const m = await t.db(`db => db.會員.find(m => m.個人ID === '${M(63)}')`); await t.other('saveMember', { ...m, 聯絡電話: '0900-888-888' });
+  await ctx.setOffline(false); await t.has('有 2 筆資料需要你處理'); await t.go('/queue'); await t.has('別人先改過'); await t.p.waitForTimeout(300); await t.shot('queue-problems');
+  await t.btn('只送其他 2 人'); await t.pend(1);
+  assert.equal(await t.db(`db => db.報名.filter(r => r.場次ID === 'S116-LAMP' && r.家庭ID === 'demo-f18').length`), 3);
+  await t.btn('用我的'); await t.dlg('用我的'); await t.pend(0);
+  assert.equal(await t.db(`db => db.會員.find(m => m.個人ID === '${M(63)}').聯絡電話`), '0900-999-999');
+});
+test('登出：待上傳先提醒，登出後手機沒有信眾資料', async (t, ctx) => {
+  await ctx.setOffline(true); await t.go('/member-edit/' + M(63)); await t.p.getByLabel('電話').fill('0900-777-777'); await t.btn('儲存', true); await t.pend(1);
+  await t.go('/more'); await t.btn('登出'); await t.has('還有 1 筆沒有上傳'); await t.shot('logout'); await t.dlg('取消'); await ctx.setOffline(false); await t.pend(0);
+  await t.go('/members'); await t.p.getByPlaceholder('找姓名').fill('趙'); await t.go('/more'); await t.btn('登出'); await t.dlg('登出'); await t.has('進入示範版');
+  const left = await t.p.evaluate(ns => new Promise(r => { const q = indexedDB.open(ns); q.onsuccess = () => { const s = q.result.transaction(['kv', 'queue']), o = {}; for (const n of ['kv', 'queue']) { const g = s.objectStore(n).getAll(); g.onsuccess = () => { o[n] = g.result; }; } s.oncomplete = () => r({ ...o, ss: sessionStorage.length, ls: Object.keys(localStorage) }); }; }), NS);
+  assert.deepEqual([left.kv.length, left.queue.length, left.ss], [0, 0, 0]); assert.deepEqual(left.ls.filter(k => !/mockdb|backend|paySession/.test(k)), []);
+});
+test('名冊、場次複製、使用者', async t => {
+  await t.go('/rosters'); await t.btn('產生全部名冊'); await t.has('沒有列入：未繳費'); await t.shot('rosters');
+  await t.btn('下載', true); await t.has('名冊已準備好');
+  const [d] = await Promise.all([t.p.waitForEvent('download'), t.p.click('text=存到這支手機')]); assert.match(d.suggestedFilename(), /^116.*\.pdf$/); await t.btn('關閉', true);
+  await t.go('/session-edit/new'); await t.has('已帶入'); await t.p.getByLabel('年度（民國）').fill('117'); assert.equal(await t.p.getByLabel('場次名稱').inputValue(), '117年祈福燈');
+  await t.btn('進錢補運'); assert.equal(await t.p.getByLabel('場次名稱').inputValue(), '117年進錢補運'); await t.btn('儲存', true); await t.has('已儲存'); await t.go('/sessions'); await t.has('117年進錢補運');
+  await t.go('/users'); await t.btn('＋ 新增使用者'); await t.p.getByLabel('Google 帳號').fill('New@example.com'); await t.p.getByLabel('姓名').fill('示範新人'); await t.p.locator('.modal-foot button').click(); await t.has('new@example.com');
+});
+test('重新整理後待上傳與資料還在；示範資料不送正式後端', async (t, ctx) => {
+  await ctx.setOffline(true); await t.go('/member-edit/' + M(63)); await t.p.getByLabel('電話').fill('0900-666-666'); await t.btn('儲存', true); await t.pend(1);
+  await t.p.evaluate(ns => localStorage.setItem(ns + ':cfg.apiUrl', 'https://script.google.com/macros/s/OTHER/exec'), NS);
+  await t.p.evaluate(ns => localStorage.setItem(ns + ':cfg.mock', '0'), NS);
+  const calls = []; await ctx.route('https://script.google.com/**', async r => { const b = r.request().postDataJSON(); calls.push(b.action); const data = { me: { Email: 'demo@example.com', 姓名: 'x', 角色: '管理員', sessionToken: 's1.x', sessionExp: null }, bootstrap: { 場次: [], 宮址: {} }, sync: { 會員: [], 家庭: [], 報名: [], ids: {}, serverTime: '2026-12-30 00:00:00' } }[b.action]; await r.fulfill({ json: { ok: true, data }, headers: { 'access-control-allow-origin': '*' } }); });
+  await ctx.setOffline(false); await t.p.goto(U + '#/'); await t.p.reload(); await t.p.waitForSelector('.login');
+  await t.p.evaluate(ns => localStorage.setItem(ns + ':auth', JSON.stringify({ kind: 'google', idToken: 'x', sessionToken: 's1.x', email: 'demo@example.com' })), NS); await t.p.reload(); await t.p.waitForSelector('.tabs');
+  await t.has('有 1 筆資料需要你處理'); await t.go('/queue'); await t.has('虛構資料，不會送到正式系統'); await t.p.waitForTimeout(500);
+  assert.ok(!calls.includes('saveMember'), calls.join()); assert.ok(!(await t.txt()).includes('趙大寶'));
+});
+test('正式版：沒有示範入口、CSP 沒有擋到自己、被強制登出', async (t, ctx) => {
+  const errs = []; t.p.on('console', m => /Content Security Policy/.test(m.text()) && errs.push(m.text()));
+  let kick = false; await ctx.route('https://accounts.google.com/**', r => r.abort());
+  await ctx.route('https://script.google.com/**', async r => { const b = r.request().postDataJSON(); const data = { me: { Email: 'a@example.com', 姓名: '測', 角色: '管理員', sessionToken: 's1.y', sessionExp: null }, bootstrap: { 場次: [], 宮址: {} }, sync: { 會員: [], 家庭: [], 報名: [], ids: { 會員: [], 家庭: [], 報名: [] }, serverTime: '2026-12-30 00:00:00' } }[b.action]; await r.fulfill({ json: kick ? { ok: false, error: { code: 'UNAUTHENTICATED', message: '請重新登入' } } : { ok: true, data }, headers: { 'access-control-allow-origin': '*' } }); });
+  await t.p.goto(P); await t.has('請用登記過的 Google 帳號登入'); assert.ok(!(await t.txt()).includes('示範')); await t.shot('login-prod');
+  await t.p.evaluate(ns => localStorage.setItem(ns + ':auth', JSON.stringify({ kind: 'google', sessionToken: 's1.y', email: 'a@example.com' })), NS); await t.p.reload(); await t.p.waitForSelector('.tabs'); await t.has('還沒有會員');
+  kick = true; await t.p.reload(); await t.has('Google 帳號登入'); assert.deepEqual(errs, []);
+}, { raw: true });
+for (const w of [390, 320]) test(`${w}px 不破版、按鈕夠大、字夠大`, async t => {
+  await t.p.setViewportSize({ width: w, height: 700 });
+  const bad = [];
+  for (const h of ['/members', '/member/demo-m1', '/member-edit/demo-m2', '/member-new', '/family/demo-f3', '/reg', '/session/S116-BUYUN', '/enroll/S116-LAMP?family=demo-f15', '/pay', '/payfam/S116-BUYUN/f:demo-f5', '/r/demo-r5', '/r/demo-r2', '/more', '/rosters', '/sessions', '/session-edit/S116-DOU', '/session-edit/new', '/users', '/queue', '/help', '/settings']) {
+    await t.go(h); await t.p.waitForTimeout(250); await t.shot(`w${w}-${h.replace(/\W+/g, '_')}`);
+    bad.push(...await t.p.evaluate(h => {
+      const o = [], W = innerWidth; if (document.documentElement.scrollWidth > W) o.push(h + ' 橫向捲動');
+      for (const e of document.querySelectorAll('button,a.btn,a.row,a.tab,input,select,textarea,.check')) { const r = e.getBoundingClientRect(); if (r.width && e.type !== 'checkbox' && r.height < 47.5) o.push(`${h} 太矮 ${Math.round(r.height)} ${e.textContent.slice(0, 12) || e.type}`); if (r.right > W + 1) o.push(`${h} 超出 ${e.textContent.slice(0, 12)}`); }
+      for (const e of document.querySelectorAll('.app *')) if ([...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 15) o.push(`${h} 字太小 ${e.textContent.slice(0, 12)}`);
+      return o;
+    }, h));
+  }
+  assert.deepEqual(bad, []);
+});
+
+(async () => {
+  const b = await chromium.launch(); let fail = 0;
+  for (const { n, f, o } of tests.filter(t => ONLY.split(',').some(x => t.n.includes(x)))) {
+    const ctx = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1.5, acceptDownloads: true }), p = await ctx.newPage(), errs = [];
+    p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message));
+    try { if (!o.raw) await login(p); await f(api(p), ctx); assert.deepEqual(errs, []); console.log('PASS', n); }
+    catch (e) { fail++; console.log('FAIL', n, '\n   ', String(e.message).split('\n').slice(0, 6).join('\n    '), errs.join(' | ')); if (OUT) await p.screenshot({ path: path.join(OUT, 'FAIL-' + tests.findIndex(t => t.n === n) + '.png') }).catch(() => {}); }
+    await ctx.close();
+  }
+  await b.close(); console.log(fail ? `${fail} 項失敗` : '全部通過'); process.exit(fail ? 1 : 0);
+})();

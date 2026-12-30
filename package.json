@@ -1,0 +1,22 @@
+{
+  "name": "wangmugong-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:demo": "VITE_ALLOW_MOCK=1 vite build --outDir dist-demo",
+    "preview": "vite preview",
+    "test": "node --test tests/unit.test.mjs",
+    "test:e2e": "node tests/e2e.cjs"
+  },
+  "dependencies": {
+    "preact": "^10.29.8"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "vite": "^7.3.8",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}
