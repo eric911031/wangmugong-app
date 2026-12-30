@@ -18,7 +18,7 @@ export function Login({ onLogin, expired, error }) {
   }
   return (
     <main class="login">
-      <img src="icon-192.png" width="96" height="96" alt="" />
+      <img src="logo-192.png" width="96" height="96" alt="" />
       <h1>{app.name}</h1>
       {expired && <p class="note warn">請重新登入。待上傳的資料都還在，登入後會自動上傳。</p>}
       {demo && <>
