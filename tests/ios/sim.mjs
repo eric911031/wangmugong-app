@@ -73,6 +73,7 @@ await T('名冊：產生、下載、分享選單、存到手機', async () => {
   await tap('Close', 'header.closeButton', 'Cancel'); await sleep(800);
   await tap('存到這支手機'); await sleep(3000); await shot('roster-save'); await src('roster-save');
 });
+await T('電話旁的撥號按鈕（模擬器沒有電話程式，只看有沒有反應）', async () => { await quit(); await launch('王母宮示範'); await tap('趙大寶'); await has('打電話'); await shot('member'); await tap('打電話'); await sleep(2500); await shot('dial'); await src('dial'); });
 await T('沒有網路：關掉重開仍看得到資料，標示離線', async () => {
   await quit(); net(false); unserve(); await sleep(3000);
   try { await launch('王母宮示範'); await shot('offline'); await src('offline'); await has('趙大寶', 15000); await has('離線', 5000); }
