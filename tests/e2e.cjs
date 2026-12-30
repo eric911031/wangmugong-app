@@ -273,7 +273,7 @@ for (const w of [390, 320]) test(`${w}px 不破版、按鈕夠大、字夠大`, 
 (async () => {
   const b = await chromium.launch(); let fail = 0;
   for (const { n, f, o } of tests.filter(t => ONLY.split(',').some(x => t.n.includes(x)))) {
-    const ctx = await b.newContext({ serviceWorkers: process.env.NOSW ? 'block' : 'allow', ...devices['iPhone 13'], deviceScaleFactor: 1.5, acceptDownloads: true }), p = await ctx.newPage(), errs = [];
+    const ctx = await b.newContext({ serviceWorkers: process.env.NOSW && /重新整理後|正式版/.test(n) ? 'block' : 'allow', ...devices['iPhone 13'], deviceScaleFactor: 1.5, acceptDownloads: true }), p = await ctx.newPage(), errs = [];
     p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message));
     try { if (!o.raw) await login(p); await f(api(p), ctx); assert.deepEqual(errs, []); console.log('PASS', n); }
     catch (e) { fail++; console.log('FAIL', n, '\n   ', String(e.message).split('\n').slice(0, 6).join('\n    '), errs.join(' | ')); if (OUT) await p.screenshot({ path: path.join(OUT, 'FAIL-' + tests.findIndex(t => t.n === n) + '.png') }).catch(() => {}); }
