@@ -27,7 +27,7 @@ async function addHome(u, name) {
   await tap('Customize and control Google Chrome', 'More options'); await sleep(800); await shot('menu');
   const e = await seek(like('Add to Home screen', 'Install app', 'Add to home screen')); if (!e) throw new Error('選單沒有加到主畫面'); await e.click(); await sleep(2500); await shot('add');
   for (const t of ['Install', 'Add', 'Install', 'Add to home screen', 'Add automatically', 'Add']) { const b = await seek(eq(t), 1500); if (b) { console.log('   按', t); await b.click(); await sleep(2500); await shot('add-' + t); } }
-  await sleep(12000);
+  await sleep(12000); await home(); await shot('icon-' + name);
 }
 async function launch(name) {
   await home(); let e = await seek(eq(name), 1500);
