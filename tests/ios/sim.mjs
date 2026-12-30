@@ -47,13 +47,13 @@ async function addHome(u, name) {
 }
 async function launch(name) {
   await d.execute('mobile: pressButton', { name: 'home' }); await sleep(1500); await d.execute('mobile: pressButton', { name: 'home' }); await sleep(1500); await d.execute('mobile: activateApp', { bundleId: 'com.apple.springboard' }); await sleep(1000);
-  for (let i = 0; i < 4; i++) { const e = await seek(`type == "XCUIElementTypeIcon" AND (${eq(name)})`, 1500); if (e) { await e.click(); await sleep(6000); if (!await seek('type == "XCUIElementTypeWebView"', 20000)) throw new Error('點圖示後沒有打開'); return sleep(1500); } await swipe('left'); }
+  for (let i = 0; i < 4; i++) { const e = await seek(`type == "XCUIElementTypeIcon" AND (${eq(name)})`, 1500); if (e) { await e.click(); await sleep(6000); if (!await seek('type == "XCUIElementTypeWebView"', 90000)) throw new Error('點圖示後沒有打開'); return sleep(1500); } await swipe('left'); }
   await shot('no-icon'); await src('no-icon'); throw new Error('主畫面沒有圖示 ' + name);
 }
 const quit = () => d.execute('mobile: terminateApp', { bundleId: WEB }).then(() => sleep(1000));
 const res = [];
 async function T(n, f) { try { await f(); console.log('PASS', n); res.push(['PASS', n]); } catch (e) { console.log('FAIL', n, '\n   ', String(e.message).split('\n')[0]); res.push(['FAIL', n]); await shot('FAIL'); await src('FAIL'); } }
-const net = on => { const i = sh("route -n get default 2>/dev/null | awk '/interface/{print $2}'") || net.i; net.i = i; if (!on) spawn('sh', ['-c', `sleep 150; sudo ifconfig ${i} up`], { detached: true, stdio: 'ignore' }).unref(); sh(`sudo ifconfig ${i} ${on ? 'up' : 'down'}`); };
+const net = on => { const i = sh("route -n get default 2>/dev/null | awk '/interface/{print $2}'") || net.i; net.i = i; if (!on) spawn('sh', ['-c', `sleep 300; sudo ifconfig ${i} up`], { detached: true, stdio: 'ignore' }).unref(); sh(`sudo ifconfig ${i} ${on ? 'up' : 'down'}`); };
 
 await T('加入主畫面，從圖示打開，沒有網址列', async () => {
   await addHome(DEMO, '王母宮示範'); await launch('王母宮示範'); await shot('standalone'); await src('standalone');
@@ -71,26 +71,30 @@ await T('新增家庭與成員：鍵盤輸入中文、存好後不誤跳提醒�
   await tap('＋ 新增成員'); await sleep(1000); await src('member-form'); await shot('member-form');
   let l = await d.$$('-ios predicate string:type == "XCUIElementTypeTextField"'); await l[0].click(); await l[0].setValue('測試離線甲'); await tap('男');
   await d.execute('mobile: hideKeyboard').catch(() => {}); await shot('member-form2'); await src('member-form2');
-  l = await d.$$('-ios predicate string:type == "XCUIElementTypeTextField" AND visible == 1'); const n = []; for (const e of l) n.push(await e.getAttribute('label') + '=' + await e.getAttribute('value')); console.log('   欄位', n.join(' | '));
+  await swipe(); await swipe(); await sleep(800); await shot('member-form3');
+  l = await d.$$('-ios predicate string:type == "XCUIElementTypeTextField"'); const n = []; for (const e of l) n.push(await e.getAttribute('label')); console.log('   欄位', n.join('｜')); const y = n.findIndex(x => /年/.test(x || '')); if (y < 0) throw new Error('找不到國曆年欄位');
+  for (const [k, v] of [[0, '80'], [1, '5'], [2, '12']]) { await l[y + k].click(); await l[y + k].setValue(v); await sleep(400); } await shot('birthday-keyboard');
+  await d.execute('mobile: hideKeyboard').catch(() => {}); await tapScroll('儲存'); await has('農曆80年三月廿八', 15000); if (await seek(like('還沒送出'), 1500)) throw new Error('誤跳提醒'); await shot('member-saved');
 });
 await T('名冊：產生、下載、分享選單、存到手機', async () => {
   await quit(); await launch('王母宮示範'); await tap('更多'); await tap('名冊'); await tap('產生全部名冊'); await has('沒有列入', 15000); await tapFirst('下載'); await has('名冊已準備好'); await shot('roster-ready');
   await tap('列印、傳送或儲存'); await sleep(2500); await shot('roster-share'); await src('roster-share');
-  await tap('Close', 'header.closeButton', 'Cancel'); await sleep(800);
-  await tap('存到這支手機'); await sleep(3000); await shot('roster-save'); await src('roster-save');
+  await d.execute('mobile: tap', { x: 196, y: 90 }); await sleep(2000); await shot('share-closed'); if (!await seek(eq('存到這支手機'), 3000)) { await quit(); await launch('王母宮示範'); await tap('更多'); await tap('名冊'); await tapFirst('下載'); }
+  await tap('存到這支手機'); await sleep(5000); await shot('roster-save'); await src('roster-save');
 });
 await T('電話旁的撥號按鈕（模擬器沒有電話程式，只看有沒有反應）', async () => { await quit(); await launch('王母宮示範'); await tap('尤大寶'); await has('打電話'); await shot('member'); await tap('打電話'); await sleep(2500); await shot('dial'); await src('dial'); });
-await T('沒有網路：關掉重開仍看得到資料，標示離線', async () => {
+await T('沒有網路：關掉重開看得到資料、能新增、再重開還在；恢復後自動上傳', async () => {
   await quit(); net(false); unserve(); await sleep(3000);
-  try { await launch('王母宮示範'); await shot('offline'); await src('offline'); await has('尤大寶', 15000); await has('離線', 5000); }
+  try { await launch('王母宮示範'); await shot('offline'); await src('offline'); await has('尤大寶', 15000); await has('離線', 5000);
+    await tap('＋ 新增家庭'); await sleep(1500); const f = await seek('type == "XCUIElementTypeTextField"'); await f.click(); await f.setValue('測試補送家'); await tapScroll('儲存'); await has('離線 1'); await shot('offline-queued'); await quit(); await launch('王母宮示範'); await has('離線 1', 20000); await shot('offline-reopen'); }
   finally { serve(); net(true); await sleep(15000); }
-  await shot('online-again'); if (await seek(eq('離線'), 1000)) throw new Error('恢復網路後仍顯示離線');
+  await shot('online-again'); if (await seek('label BEGINSWITH "離線" OR label BEGINSWITH "待上傳 "', 1500)) throw new Error('恢復網路後仍顯示離線');
 });
 await T('測試版登入（Safari）：Google 按鈕出現', async () => { await open(LIVE); await sleep(5000); await shot('live-safari'); await src('live-safari'); await has('Google 帳號登入'); });
 await T('測試版登入（主畫面）：按鈕與備用方式都會開到 Google 登入畫面', async () => {
   await quit(); await addHome(LIVE, '王母宮報名'); await launch('王母宮報名'); await sleep(4000); await shot('live-standalone'); await src('live-standalone');
   const g = await seek('type == "XCUIElementTypeButton" AND (label CONTAINS "Google" OR label CONTAINS "使用 Google")', 5000); console.log('   Google 按鈕', !!g, g && await g.getAttribute('label'));
-  if (g) { await g.click(); await sleep(15000); await shot('live-popup'); await src('live-popup'); const r = await g.getAttribute('rect').catch(() => null); if (!await seek(like('to continue to'), 2000)) { console.log('   第一次按沒有打開 Google 畫面，用座標再按一次', r); await d.execute('mobile: tap', { x: 196, y: 443 }); await sleep(15000); await shot('live-popup2'); await src('live-popup2'); } console.log('   按鈕打開 Google 登入畫面：', !!await seek(like('to continue to'), 2000)); }
+  if (g) { await g.click(); await sleep(15000); await shot('live-popup'); await src('live-popup'); const r = await g.getAttribute('rect').catch(() => null); if (!await seek(like('Forgot email'), 2000)) { console.log('   第一次按沒有打開 Google 畫面，用座標再按一次', r); await d.execute('mobile: tap', { x: 196, y: 443 }); await sleep(15000); await shot('live-popup2'); await src('live-popup2'); } console.log('   按鈕打開 Google 登入畫面：', !!await seek(like('Forgot email'), 2000)); }
   await quit(); await launch('王母宮報名'); await tap('上面的按鈕沒反應，換一種方式登入'); await sleep(8000); await shot('live-redirect'); await src('live-redirect'); await has('to continue to');
 });
 console.log(res.map(r => r.join(' ')).join('\n'));
