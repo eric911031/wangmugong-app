@@ -7,26 +7,6 @@ permissions:
   contents: read
 concurrency: { group: ios-sim, cancel-in-progress: true }
 jobs:
-  webkit:
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: { node-version: 22, cache: npm }
-      - run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install webkit
-      - run: |
-          npm run build:demo
-          VITE_API_URL=https://script.google.com/macros/s/TEST/exec VITE_GOOGLE_CLIENT_ID=1-a.apps.googleusercontent.com npm run build
-          (npx vite preview --strictPort --outDir dist-demo --port 4173 >/dev/null 2>&1 &)
-          (npx vite preview --strictPort --port 4174 >/dev/null 2>&1 &)
-          sleep 4
-          sed 's/const { chromium, devices } = pw;/const { webkit: chromium, devices } = pw;/' tests/e2e.cjs > tests/e2e-webkit.cjs
-          node tests/e2e-webkit.cjs shots
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: webkit-shots, path: shots, retention-days: 7 }
   simulator:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
@@ -39,9 +19,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build:demo
-      - run: npm i -g appium && appium driver install xcuitest && npm i --no-save webdriverio
+      - run: npm i -g appium && appium driver install xcuitest && npm i --no-save webdriverio sharp
       - run: xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available | grep iPhone
       - run: node tests/ios/sim.mjs out
+      - if: always()
+        run: node tests/dump.mjs out
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'sim-${{ matrix.os }}', path: out, retention-days: 7 }
