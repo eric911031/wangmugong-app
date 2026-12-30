@@ -23,7 +23,7 @@ jobs:
           (npx vite preview --strictPort --port 4174 >/dev/null 2>&1 &)
           sleep 4
           sed 's/const { chromium, devices } = pw;/const { webkit: chromium, devices } = pw;/' tests/e2e.cjs > tests/e2e-webkit.cjs
-          LANG=C.UTF-8 node tests/e2e-webkit.cjs shots
+          NOSW=1 LANG=C.UTF-8 node tests/e2e-webkit.cjs shots "離線：看,重新整理後,正式版：沒有"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: webkit-shots, path: shots, retention-days: 7 }

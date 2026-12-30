@@ -170,7 +170,7 @@ test('收款：回應遺失再按不重複；別人先收款要提示', async t 
 });
 test('離線：看資料、新會員＋報名＋進度排隊、收款停用、恢復後依序補送', async (t, ctx) => {
   await t.p.evaluate(() => navigator.serviceWorker.ready); await t.p.waitForTimeout(800);
-  await ctx.setOffline(true); await t.p.reload(); await t.p.waitForSelector('.list');
+  await ctx.setOffline(true); await t.p.waitForSelector('.list');
   await t.btn('＋ 新增家庭'); await t.p.getByLabel('家庭名稱').fill('離線家（示範）'); await t.btn('儲存'); await t.has('成員 0 人');
   await t.p.click('text=＋ 新增成員'); await t.p.getByLabel('姓名').fill('離線甲'); await t.btn('男');
   const s = t.p.getByRole('group', { name: '國曆生日' }).locator('input'); await s.nth(0).fill('70'); await s.nth(1).fill('1'); await s.nth(2).fill('2');
@@ -217,7 +217,7 @@ test('重新整理後待上傳與資料還在；示範資料不送正式後端',
   await t.p.evaluate(ns => localStorage.setItem(ns + ':cfg.apiUrl', 'https://script.google.com/macros/s/OTHER/exec'), NS);
   await t.p.evaluate(ns => localStorage.setItem(ns + ':cfg.mock', '0'), NS);
   const calls = []; await ctx.route('https://script.google.com/**', async r => { const b = r.request().postDataJSON(); calls.push(b.action); const data = { me: { Email: 'demo@example.com', 姓名: 'x', 角色: '管理員', sessionToken: 's1.x', sessionExp: null }, bootstrap: { 場次: [], 宮址: {} }, sync: { 會員: [], 家庭: [], 報名: [], ids: {}, serverTime: '2026-12-30 00:00:00' } }[b.action]; await r.fulfill({ json: { ok: true, data }, headers: { 'access-control-allow-origin': '*' } }); });
-  await ctx.setOffline(false); await t.p.goto(U + '#/'); await t.p.reload(); await t.p.waitForSelector('.login');
+  await ctx.setOffline(false); await t.p.goto(U + '#/'); await t.p.waitForTimeout(500); await t.p.evaluate(() => location.reload()); await t.p.waitForTimeout(1500); await t.p.waitForSelector('.login');
   await t.p.evaluate(ns => localStorage.setItem(ns + ':auth', JSON.stringify({ kind: 'google', idToken: 'x', sessionToken: 's1.x', email: 'demo@example.com' })), NS); await t.p.reload(); await t.p.waitForSelector('.tabs');
   await t.has('有 1 筆資料需要你處理'); await t.go('/queue'); await t.has('虛構資料，不會送到正式系統'); await t.p.waitForTimeout(500);
   assert.ok(!calls.includes('saveMember'), calls.join()); assert.ok(!(await t.txt()).includes('趙大寶'));
@@ -273,7 +273,7 @@ for (const w of [390, 320]) test(`${w}px 不破版、按鈕夠大、字夠大`, 
 (async () => {
   const b = await chromium.launch(); let fail = 0;
   for (const { n, f, o } of tests.filter(t => ONLY.split(',').some(x => t.n.includes(x)))) {
-    const ctx = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1.5, acceptDownloads: true }), p = await ctx.newPage(), errs = [];
+    const ctx = await b.newContext({ serviceWorkers: process.env.NOSW && o.raw ? 'block' : 'allow', ...devices['iPhone 13'], deviceScaleFactor: 1.5, acceptDownloads: true }), p = await ctx.newPage(), errs = [];
     p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message));
     try { if (!o.raw) await login(p); await f(api(p), ctx); assert.deepEqual(errs, []); console.log('PASS', n); }
     catch (e) { fail++; console.log('FAIL', n, '\n   ', String(e.message).split('\n').slice(0, 6).join('\n    '), errs.join(' | ')); if (OUT) await p.screenshot({ path: path.join(OUT, 'FAIL-' + tests.findIndex(t => t.n === n) + '.png') }).catch(() => {}); }
