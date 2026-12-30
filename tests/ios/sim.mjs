@@ -18,7 +18,7 @@ const unserve = () => { try { process.kill(-web.pid); } catch {} };
 serve();
 const ap = spawn('appium', ['--log-level', 'error', '--relaxed-security'], { stdio: ['ignore', fs.openSync(OUT + '/appium.log', 'w'), 'inherit'] });
 for (let i = 0; i < 90; i++) { try { await fetch("http://127.0.0.1:4723/status"); break; } catch { await sleep(1000); } }
-const d = await remote({ port: 4723, logLevel: 'error', connectionRetryTimeout: 900000, capabilities: { platformName: 'iOS', 'appium:automationName': 'XCUITest', 'appium:udid': dev.udid, 'appium:noReset': true, 'appium:newCommandTimeout': 600, 'appium:wdaLaunchTimeout': 600000, 'appium:wdaConnectionTimeout': 600000, 'appium:bundleId': SAFARI } });
+const d = await remote({ port: 4723, logLevel: 'error', connectionRetryTimeout: 900000, capabilities: { platformName: 'iOS', 'appium:automationName': 'XCUITest', 'appium:udid': dev.udid, 'appium:noReset': true, 'appium:newCommandTimeout': 600, 'appium:wdaLaunchTimeout': 600000, 'appium:wdaConnectionTimeout': 600000 } });
 let k = 0;
 const shot = async n => { try { await d.saveScreenshot(`${OUT}/${String(++k).padStart(2, '0')}-${n}.png`); } catch {} };
 const src = async n => { try { fs.writeFileSync(`${OUT}/${String(k).padStart(2, '0')}-${n}.xml`, await d.getPageSource()); } catch {} };
@@ -40,11 +40,11 @@ async function addHome(u, name) {
   await tap('ShareButton', 'Share'); await sleep(1500); await shot('share-' + name); await src('share-' + name);
   for (let i = 0; i < 6; i++) { const e = await seek(eq('Add to Home Screen'), 1000); if (e) { await e.click(); break; } const m = await seek(eq('View More', 'More'), 500); if (i === 3 && m) await m.click(); else await swipe(); if (i === 5) throw new Error('分享選單沒有「加入主畫面」'); }
   await sleep(1500); await shot('add-' + name); await src('add-' + name);
-  await tap('Add'); await sleep(2500);
+  let ok = null; for (let i = 0; i < 60 && !ok; i++) { ok = await seek('type == "XCUIElementTypeButton" AND label == "Add" AND enabled == 1', 1000); } if (!ok) throw new Error('「加入」一直不能按'); await shot('add-ready'); await ok.click(); await sleep(6000); await shot('added');
 }
 async function launch(name) {
-  await d.execute('mobile: pressButton', { name: 'home' }); await sleep(1500); await d.execute('mobile: activateApp', { bundleId: 'com.apple.springboard' }); await sleep(1000);
-  for (let i = 0; i < 4; i++) { const e = await seek(`type == "XCUIElementTypeIcon" AND (${eq(name)})`, 1500); if (e) { await e.click(); return sleep(4000); } await swipe('left'); }
+  await d.execute('mobile: pressButton', { name: 'home' }); await sleep(1500); await d.execute('mobile: pressButton', { name: 'home' }); await sleep(1500); await d.execute('mobile: activateApp', { bundleId: 'com.apple.springboard' }); await sleep(1000);
+  for (let i = 0; i < 4; i++) { const e = await seek(`type == "XCUIElementTypeIcon" AND (${eq(name)})`, 1500); if (e) { await e.click(); await sleep(6000); if (!await seek('type == "XCUIElementTypeWebView"', 20000)) throw new Error('點圖示後沒有打開'); return sleep(1500); } await swipe('left'); }
   await shot('no-icon'); await src('no-icon'); throw new Error('主畫面沒有圖示 ' + name);
 }
 const quit = () => d.execute('mobile: terminateApp', { bundleId: WEB }).then(() => sleep(1000));
