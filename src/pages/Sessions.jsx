@@ -60,12 +60,12 @@ function Form({ old }) {
     if (used && changed.length && !await ask({ title: '調整價格？', body: `${changed.map(i => `${i.項目名稱}：${money(old.項目.find(x => x.項目代碼 === i.項目代碼).單價)} 改為 ${money(i.單價)}`).join('\n')}\n\n只影響之後的新報名，已報名的 ${used} 人金額不變。`, ok: '調整價格' })) return;
     const { 更新時間, 複製自, ...x } = f;
     const s = await call('saveSession', { ...x, 年度: +f.年度, 場次名稱: f.場次名稱.trim(), 項目: f.項目.map(({ _new, ...i }, n) => ({ ...i, 項目名稱: i.項目名稱.trim(), 單價: +i.單價 || 0, 排序: n + 1 })), ...(old ? { 更新時間 } : {}), ...(複製自 ? { 複製自 } : {}) });
-    back('/sessions'); await upsert(s); toast('已儲存', 'ok');
+    back('/sessions', true); await upsert(s); toast('已儲存', 'ok');
   });
   const del = () => run(async () => {
     if (!await ask({ title: `刪除「${old.場次名稱}」？`, body: '刪除後無法復原。', ok: '刪除', danger: true })) return;
     await call('deleteSession', { 場次ID: old.場次ID, 更新時間: old.更新時間 });
-    back('/sessions'); await drop('場次', old.場次ID); toast('已刪除', 'ok');
+    back('/sessions', true); await drop('場次', old.場次ID); toast('已刪除', 'ok');
   });
   return (
     <>

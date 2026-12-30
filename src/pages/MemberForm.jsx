@@ -65,7 +65,7 @@ function Form({ old, family }) {
       return toast(r.error, 'err', 6000);
     }
     report(r);
-    if (old) back('/member/' + newId); else replace('/member/' + newId);
+    if (old) back('/member/' + newId, true); else replace('/member/' + newId);
   });
   const D = (k, lunar) => {
     const o = f[k], up = p => set({ [k]: { ...o, ...p } });

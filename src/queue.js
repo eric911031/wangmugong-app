@@ -114,7 +114,7 @@ export function flush({ retryFailed = false } = {}) {
           if (!(e instanceof ApiError)) throw e;
           it.tries++; it.error = e.message;
           const save = async () => { const cur = await queueStore.get(id); if (cur && cur.rev === it.rev) await queueStore.put(it); };
-          if (e.network || RETRY_CODES.includes(e.code)) {
+          if (e.network || e.denied || RETRY_CODES.includes(e.code)) { // 帳號停用：留著，恢復權限後再送
             await save();
             if (e.code === 'UNAUTHENTICATED') setState({ needLogin: true });
             stopped = true;

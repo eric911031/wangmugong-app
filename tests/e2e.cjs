@@ -230,6 +230,31 @@ test('正式版：沒有示範入口、CSP 沒有擋到自己、被強制登出'
   await t.p.evaluate(ns => localStorage.setItem(ns + ':auth', JSON.stringify({ kind: 'google', sessionToken: 's1.y', email: 'a@example.com' })), PNS); await t.p.reload(); await t.p.waitForSelector('.tabs'); await t.has('還沒有會員');
   kick = true; await t.p.reload(); await t.has('Google 帳號登入'); assert.deepEqual(errs, []);
 }, { raw: true });
+test('正式版：App 開著時帳號被停用，更新和送出都會登出並清掉快取，待上傳保留', async (t, ctx) => {
+  await ctx.route('https://accounts.google.com/**', r => r.abort());
+  let off = false, role = false; const calls = [], m = { 個人ID: 'x1', 家庭ID: '', 姓名: '測試甲', 性別: '男', 聯絡電話: '', 住址: '', 國曆生日: '60/01/02', 農曆生日: '', 更新時間: '2026-12-30 00:00:00' };
+  await ctx.route('https://script.google.com/**', async r => {
+    const b = r.request().postDataJSON(); calls.push(b.action);
+    const data = { me: { Email: 'a@example.com', 姓名: '測', 角色: '管理員', sessionToken: 's1.y', sessionExp: null }, bootstrap: { 場次: [], 宮址: {} }, sync: { 會員: [m], 家庭: [], 報名: [], ids: { 會員: ['x1'], 家庭: [], 報名: [] }, serverTime: '2026-12-30 00:00:00' } }[b.action];
+    await r.fulfill({ json: off || (role && !data) ? { ok: false, error: { code: 'FORBIDDEN', message: '不能執行' } } : { ok: true, data }, headers: { 'access-control-allow-origin': '*' } });
+  });
+  const n = st => t.p.evaluate(([ns, st]) => new Promise(r => { const q = indexedDB.open(ns); q.onsuccess = () => { const g = q.result.transaction(st).objectStore(st).count(); g.onsuccess = () => { q.result.close(); r(g.result); }; }; }), [PNS, st]);
+  const enter = async () => { off = role = false; await t.p.goto(P); await t.p.evaluate(ns => localStorage.setItem(ns + ':auth', JSON.stringify({ kind: 'google', sessionToken: 's1.y', email: 'a@example.com' })), PNS); await t.p.goto(P + '#/members'); await t.p.reload(); await t.has('測試甲'); await t.p.waitForTimeout(400); assert.ok(await n('kv') > 0); };
+  const out = async q => { await t.has('沒有使用權限'); await t.p.waitForTimeout(300); assert.equal(await n('kv'), 0); assert.equal(await n('queue'), q); assert.equal(await t.p.evaluate(ns => localStorage.getItem(ns + ':auth'), PNS), null); };
+  const edit = async () => { await t.p.goto(P + '#/member-edit/x1'); await t.p.getByRole('textbox', { name: '電話' }).fill('0900-000-777'); await t.btn('儲存', true); };
+  await enter(); await t.p.goto(P + '#/more'); off = true; await t.btn('更新資料'); await out(0);
+  await enter(); await t.p.goto(P + '#/users'); await t.p.waitForTimeout(300); off = true; await t.p.reload(); await out(0);
+  await enter(); off = true; await edit(); await out(1);
+  await enter(); role = true; await edit(); await t.has('不能執行'); assert.ok(await n('kv') > 0); // 只是角色不能做：不登出
+}, { raw: true });
+test('連續儲存 25 次都不會誤跳「還沒送出」；沒存就返回仍會提醒', async t => {
+  for (let i = 0; i < 25; i++) {
+    await t.go('/member/' + M(2)); await t.p.getByRole('link', { name: '修改' }).click(); await t.p.getByRole('textbox', { name: '電話' }).fill('0900-100-' + (100 + i)); await t.btn('儲存', true);
+    await t.p.waitForFunction(() => location.hash.startsWith('#/member/') || document.querySelector('.dialog')); assert.equal(await t.p.locator('.dialog').count(), 0, '第 ' + (i + 1) + ' 次');
+    await t.has('0900-100-' + (100 + i));
+  }
+  await t.p.getByRole('link', { name: '修改' }).click(); await t.p.getByRole('textbox', { name: '電話' }).fill('0900-100-999'); await t.btn('‹ 返回'); await t.has('還沒送出');
+});
 for (const w of [390, 320]) test(`${w}px 不破版、按鈕夠大、字夠大`, async t => {
   await t.p.setViewportSize({ width: w, height: 700 });
   const bad = [];

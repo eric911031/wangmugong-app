@@ -4,7 +4,7 @@ import { useRoute, replace } from './router.js';
 import { auth } from './auth.js';
 import { kv } from './db.js';
 import { call, errText } from './api.js';
-import { switchUser, checkBackend } from './session.js';
+import { switchUser, checkBackend, lockOut } from './session.js';
 import { flush, refresh } from './queue.js';
 import { loadCache, sync } from './data.js';
 import { Toast, TabBar, Spinner, Dialog } from './components.jsx';
@@ -37,7 +37,7 @@ function startAuto() {
 
 export function App() {
   const route = useRoute();
-  const { user, data, needLogin, loadErr } = useStore();
+  const { user, data, needLogin, loadErr, denied } = useStore();
   const [boot, setBoot] = useState('loading'); // loading | login | ready | error
   const [err, setErr] = useState('');
 
@@ -69,15 +69,21 @@ export function App() {
     flush().catch(() => {}).then(() => sync());
   }
   function fail(e, blocking) {
-    if (e.code === 'UNAUTHENTICATED' || e.code === 'FORBIDDEN') {
+    if (e.denied) return; // 由下面的 denied 處理
+    if (e.code === 'UNAUTHENTICATED') {
       auth.logout();
       setState({ user: null });
       kv.del('me').catch(() => {});
-      setErr(e.code === 'FORBIDDEN' ? '這個帳號沒有使用權限，請聯絡管理員加入名單。' : '');
+      setErr('');
       setBoot('login');
     } else if (blocking) { setErr(errText(e)); setBoot('error'); }
   }
   useEffect(() => { start(); }, []);
+  // 開啟時、更新時或送出時發現帳號被停用
+  useEffect(() => {
+    if (!denied) return;
+    lockOut().finally(() => { setState({ denied: false }); setErr('這個帳號沒有使用權限，請聯絡管理員。還沒上傳的資料會留在這支手機。'); setBoot('login'); });
+  }, [denied]);
 
   const end = <><Dialog /><Toast /></>;
   if (boot === 'loading') return <div class="boot"><Spinner label="開啟中…" /></div>;

@@ -33,6 +33,14 @@ export async function switchUser(me) {
   set('lastUser', me.Email);
   await kv.set('me', { ...me, sessionToken: undefined }).catch(() => {});
 }
+// 帳號被停用：登出並清掉快取。待上傳留著，和強制重新登入相同
+export async function lockOut() {
+  auth.logout();
+  setState({ user: null, needLogin: false });
+  await clearUserData();
+  set('lastUser', '');
+  await refresh().catch(() => {});
+}
 export async function myPending() {
   const email = getState().user?.Email;
   return (await queueStore.all()).filter(i => isMine(i, email));

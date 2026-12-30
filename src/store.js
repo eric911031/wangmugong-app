@@ -14,7 +14,8 @@ const state = {
   syncing: false,
   toast: null,
   dialog: null,        // 確認視窗，見 components.jsx 的 ask
-  needLogin: false
+  needLogin: false,
+  denied: false        // 帳號被停用或不在名單，見 api.js
 };
 const subs = new Set();
 
