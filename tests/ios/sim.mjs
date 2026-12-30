@@ -32,9 +32,12 @@ async function tap(...l) { const e = await seek(eq(...l), 10000) || await seek(l
 async function swipe(direction = 'up') { await d.execute('mobile: swipe', { direction }); await sleep(500); }
 async function tapScroll(...l) { for (let i = 0; i < 7; i++) { const e = await seek(eq(...l), 1200); if (e) { await e.click(); return sleep(500); } await swipe(); } throw new Error('捲動後仍找不到：' + l.join('／')); }
 const open = async u => { await d.execute('mobile: activateApp', { bundleId: SAFARI }); await d.execute('mobile: deepLink', { url: u, bundleId: SAFARI }); await sleep(4000); };
-async function clear() { for (let i = 0; i < 3; i++) { const e = await seek('name == "PopoverDismissRegion"', 1500); if (!e) break; await e.click(); await sleep(1200); } const g = await seek('type == "XCUIElementTypeButton" AND label == "Close"', 1000); if (g) { await g.click(); await sleep(1500); } }
+async function clear() { // Safari 第一次使用的提示視窗：點旁邊空白處關掉
+  for (let i = 0; i < 4; i++) { await sleep(2500); if (!await (await d.$$('-ios predicate string:name == "TipView" OR name == "PopoverDismissRegion"')).length) break; await d.execute('mobile: tap', { x: 20, y: 480 }); }
+  const g = await seek('type == "XCUIElementTypeButton" AND label == "Close"', 1000); if (g) { await g.click(); await sleep(1500); }
+}
 async function addHome(u, name) {
-  await open(u); await shot('safari-' + name); await src('safari-' + name);
+  await open(u); await has('王母宮活動報名', 120000); await sleep(3000); await shot('safari-' + name); await src('safari-' + name);
   await clear(); await shot('cleared');
   if (!await seek(eq('ShareButton', 'Share'), 2000)) { await tap('MoreMenuButton', 'More'); await sleep(1000); await shot('more-' + name); await src('more-' + name); }
   await tap('ShareButton', 'Share'); await sleep(1500); await shot('share-' + name); await src('share-' + name);
@@ -87,8 +90,8 @@ await T('測試版登入（Safari）：Google 按鈕出現', async () => { await
 await T('測試版登入（主畫面）：按鈕與備用方式都會開到 Google 登入畫面', async () => {
   await quit(); await addHome(LIVE, '王母宮報名'); await launch('王母宮報名'); await sleep(4000); await shot('live-standalone'); await src('live-standalone');
   const g = await seek('type == "XCUIElementTypeButton" AND (label CONTAINS "Google" OR label CONTAINS "使用 Google")', 5000); console.log('   Google 按鈕', !!g, g && await g.getAttribute('label'));
-  if (g) { await g.click(); await sleep(7000); await shot('live-popup'); await src('live-popup'); }
-  await quit(); await launch('王母宮報名'); await tap('上面的按鈕沒反應，換一種方式登入'); await sleep(8000); await shot('live-redirect'); await src('live-redirect');
+  if (g) { await g.click(); await sleep(15000); await shot('live-popup'); await src('live-popup'); const r = await g.getAttribute('rect').catch(() => null); if (!await seek(like('to continue to'), 2000)) { console.log('   第一次按沒有打開 Google 畫面，用座標再按一次', r); await d.execute('mobile: tap', { x: 196, y: 443 }); await sleep(15000); await shot('live-popup2'); await src('live-popup2'); } console.log('   按鈕打開 Google 登入畫面：', !!await seek(like('to continue to'), 2000)); }
+  await quit(); await launch('王母宮報名'); await tap('上面的按鈕沒反應，換一種方式登入'); await sleep(8000); await shot('live-redirect'); await src('live-redirect'); await has('to continue to');
 });
 console.log(res.map(r => r.join(' ')).join('\n'));
 fs.writeFileSync(OUT + '/result.txt', res.map(r => r.join(' ')).join('\n'));
