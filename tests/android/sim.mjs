@@ -8,6 +8,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const LIVE = 'https://eric911031.github.io/wangmugong-app/', DEMO = LIVE + 'demo/', CH = 'com.android.chrome';
 console.log('Android', adb('getprop ro.build.version.release'), adb(`dumpsys package ${CH} | grep -m1 versionName`));
 adb(`"echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"`); adb(`am set-debug-app --persistent ${CH}`);
+adb('settings put global hide_error_dialogs 1'); await sleep(30000); // 剛開機很慢，等系統安靜下來
 const ap = spawn('appium', ['--log-level', 'error', '--relaxed-security'], { stdio: ['ignore', fs.openSync(OUT + '/appium.log', 'w'), 'inherit'] });
 await sleep(8000);
 const d = await remote({ port: 4723, logLevel: 'error', connectionRetryTimeout: 300000, capabilities: { platformName: 'Android', 'appium:automationName': 'UiAutomator2', 'appium:noReset': true, 'appium:newCommandTimeout': 600, 'appium:autoGrantPermissions': true, 'appium:uiautomator2ServerLaunchTimeout': 120000, 'appium:adbExecTimeout': 120000 } });
@@ -19,7 +20,7 @@ async function has(t, ms) { const e = await seek(like(t), ms); if (!e) throw new
 async function tap(...l) { const e = await seek(eq(...l)) || await seek(like(...l), 1500); if (!e) throw new Error('找不到按鈕：' + l.join('／')); await e.click(); await sleep(700); }
 const drag = (y1, y2, x1 = 540, x2 = 540) => { adb(`input swipe ${x1} ${y1} ${x2} ${y2} 400`); return sleep(700); };
 async function tapScroll(...l) { for (let i = 0; i < 8; i++) { const e = await seek(eq(...l), 1000); if (e) { await e.click(); return sleep(700); } await drag(1500, 800); } throw new Error('捲動後仍找不到：' + l.join('／')); }
-const open = async u => { adb(`am start -a android.intent.action.VIEW -d '${u}' ${CH}`); await sleep(7000); for (const t of ['Use without an account', 'No thanks', 'Got it', 'Not now']) { const e = await seek(eq(t), 700); if (e) { await e.click(); await sleep(1500); } } };
+const open = async u => { adb(`am start -a android.intent.action.VIEW -d '${u}' ${CH}`); await sleep(7000); for (const t of ['Wait', 'Use without an account', 'No thanks', 'Got it', 'Not now']) { const e = await seek(eq(t), 700); if (e) { await e.click(); await sleep(1500); } } };
 const home = async () => { adb('input keyevent HOME'); await sleep(1500); };
 async function addHome(u, name) {
   await open(u); await shot('chrome-' + name);
