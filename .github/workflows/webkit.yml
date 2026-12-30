@@ -1,0 +1,29 @@
+# 只在 webkit-test 分支執行：用 WebKit 測示範版（虛構資料）。不發布任何東西。
+name: WebKit test
+on:
+  push:
+    branches: [webkit-test]
+permissions:
+  contents: read
+concurrency: { group: webkit, cancel-in-progress: true }
+jobs:
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps webkit
+      - run: |
+          npm run build:demo
+          VITE_API_URL=https://script.google.com/macros/s/TEST/exec VITE_GOOGLE_CLIENT_ID=1-a.apps.googleusercontent.com npm run build
+          (npx vite preview --strictPort --outDir dist-demo --port 4173 >/dev/null 2>&1 &)
+          (npx vite preview --strictPort --port 4174 >/dev/null 2>&1 &)
+          sleep 4
+          sed 's/const { chromium, devices } = pw;/const { webkit: chromium, devices } = pw;/' tests/e2e.cjs > tests/e2e-webkit.cjs
+          LANG=C.UTF-8 node tests/e2e-webkit.cjs shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: webkit-shots, path: shots, retention-days: 7 }
