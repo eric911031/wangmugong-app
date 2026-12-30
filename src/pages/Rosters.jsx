@@ -3,7 +3,7 @@ import { useStore, toast } from '../store.js';
 import { call, errText } from '../api.js';
 import { sortSessions, sessionOf } from '../data.js';
 import { isBuyun, items, rocTime } from '../rules.js';
-import { Header, Spinner, NeedOnline, Modal, useAction, useSess } from '../components.jsx';
+import { Header, Spinner, NeedOnline, Modal, useAction, useSess, isIos, isStandalone } from '../components.jsx';
 
 export function Rosters() {
   const { data, online } = useStore();
@@ -61,11 +61,13 @@ function FileModal({ file, onClose }) {
   const [url] = useState(() => URL.createObjectURL(file));
   useEffect(() => () => URL.revokeObjectURL(url), []);
   const can = navigator.canShare?.({ files: [file] });
+  // iPhone 主畫面 App 按下載只會打開預覽，要存檔得走分享
+  const label = can && isIos() && isStandalone() ? '打開來看' : '存到這支手機';
   return (
     <Modal title="名冊已準備好" onClose={onClose}>
       <p><b>{file.name}</b></p>
-      {can && <button class="btn primary block" onClick={() => navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') toast('無法開啟分享，請改用「存到這支手機」', 'err'); })}>列印、傳送或儲存</button>}
-      <a class={'btn block' + (can ? '' : ' primary')} href={url} download={file.name}>存到這支手機</a>
+      {can && <button class="btn primary block" onClick={() => navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') toast(`無法開啟分享，請改用「${label}」`, 'err'); })}>列印、傳送或儲存</button>}
+      <a class={'btn block' + (can ? '' : ' primary')} href={url} download={file.name}>{label}</a>
       <p class="note warn">名冊有信眾姓名，請只傳給廟方人員。</p>
     </Modal>
   );

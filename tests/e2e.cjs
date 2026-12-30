@@ -212,6 +212,11 @@ test('名冊、場次複製、使用者', async t => {
   await t.btn('進錢補運'); assert.equal(await t.p.getByLabel('場次名稱').inputValue(), '117年進錢補運'); await t.btn('儲存', true); await t.has('已儲存'); await t.go('/sessions'); await t.has('117年進錢補運');
   await t.go('/users'); await t.btn('＋ 新增使用者'); await t.p.getByLabel('Google 帳號').fill('New@example.com'); await t.p.getByLabel('姓名').fill('示範新人'); await t.p.locator('.modal-foot button').click(); await t.has('new@example.com');
 });
+for (const [n, ios, want] of [['iPhone 主畫面', true, '打開來看'], ['Android 主畫面', false, '存到這支手機']]) test(`名冊檔案按鈕：${n}顯示「${want}」`, async t => {
+  await t.p.addInitScript(ios => { navigator.canShare = () => true; Object.defineProperty(navigator, 'standalone', { value: ios }); if (!ios) Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Linux; Android 15)' }); }, ios);
+  await t.p.reload(); await t.p.waitForSelector('.list'); await t.go('/rosters'); await t.btn('產生全部名冊'); await t.has('名冊已產生'); await t.p.getByRole('button', { name: '下載' }).first().click(); await t.has('列印、傳送或儲存');
+  assert.equal(await t.p.locator('.modal a.btn').innerText(), want);
+});
 test('重新整理後待上傳與資料還在；示範資料不送正式後端', async (t, ctx) => {
   await ctx.setOffline(true); await t.go('/member-edit/' + M(63)); await t.p.getByRole('textbox', { name: '電話' }).fill('0900-666-666'); await t.btn('儲存', true); await t.pend(1);
   await t.p.evaluate(ns => localStorage.setItem(ns + ':cfg.apiUrl', 'https://script.google.com/macros/s/OTHER/exec'), NS);

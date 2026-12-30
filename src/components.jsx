@@ -31,8 +31,8 @@ export function Header({ title, backTo, onBack, right }) {
 }
 
 // iPhone 用 Safari 開（不是主畫面 App）時，iOS 可能在一段時間沒開後清掉網站資料（含待上傳）
-const isIos = () => /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const isStandalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+export const isIos = () => /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const isStandalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const HIDE = 'a2hsHideUntil';
 export function Banners() {
   const { pending, pendingOld, pendingStuck, loadErr, data } = useStore();
