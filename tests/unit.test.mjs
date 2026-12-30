@@ -93,3 +93,10 @@ test('假後端照合約回應', async () => {
   assert.equal(c.收款時間, '');
   await call('deleteRegistration', { 報名ID: 'n1', 更新時間: c.更新時間 });
 });
+
+test('電話連結：分機、兩支號碼、不是電話', () => {
+  assert.equal(R.telUrl('0900-000-055'), 'tel:0900000055');
+  assert.equal(R.telUrl('(03) 000-0000#12'), 'tel:030000000,12');
+  assert.equal(R.telUrl('0900-000-055、0900-000-056'), 'tel:0900000055');
+  assert.equal(R.telUrl('同上'), '');
+});

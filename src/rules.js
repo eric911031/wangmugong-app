@@ -142,6 +142,8 @@ export function checkLunar(o) {
   if (o.m < 1 || o.m > 12 || o.d < 1 || o.d > 30) return '農曆生日的日期不正確';
   return '';
 }
+// 欄位裡有兩支號碼時打第一支；沒有像電話的數字就不給按鈕
+export const telUrl = t => { const n = String(t || '').match(/\+?\d[\d\-() ]{5,}(?:#\d+)?/); return n ? 'tel:' + n[0].replace('#', ',').replace(/[^\d+,]/g, '') : ''; };
 export const mapUrl = addr => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr);
 export function uuid() {
   if (crypto.randomUUID) return crypto.randomUUID();

@@ -5,7 +5,7 @@ import { call } from '../api.js';
 import { send, remove } from '../queue.js';
 import { sessionOf, familyName, upsert, drop, withPrices } from '../data.js';
 import { isBuyun, isDou, isPaid, money, regSummary, rocTime, editPrices, priceMap, priceChanged, amountOf, checkEntry, groupKey, PROGRESS } from '../rules.js';
-import { Header, Row, Pill, Pending, Modal, Field, Chips, Check, EntryForm, useAction, NeedOnline } from '../components.jsx';
+import { Header, Row, Contact, Pill, Pending, Modal, Field, Chips, Check, EntryForm, useAction, NeedOnline } from '../components.jsx';
 import { Gone, report } from './Members.jsx';
 import { collect, setProg } from './Pay.jsx';
 
@@ -46,7 +46,7 @@ export function RegDetail({ id }) {
         {!paid && <button class="btn primary block" disabled={lock} onClick={() => run(() => collect(s, [r]))}>{busy ? '處理中…' : `收款 ${money(r.應繳金額)}`}</button>}
         {isBuyun(s) && <section class="card"><h2>工作進度</h2><div class="checks">{PROGRESS.map(p => <Check on={r[p]} onChange={() => setProg([r], p, !r[p])}><span class="grow">{p}</span>{r[p] ? '完成' : '未完成'}</Check>)}</div></section>}
         <section class="card"><h2>報名時的個人資料</h2>
-          <dl class="kv"><Row k="家庭">{familyName(data, r.家庭ID)}</Row><Row k="性別">{r.性別}</Row><Row k="電話">{r.聯絡電話}</Row><Row k="住址">{r.住址}</Row><Row k="國曆">{r.國曆生日}</Row><Row k="農曆">{r.農曆生日}</Row><Row k="時辰">{r.誕辰}</Row></dl>
+          <dl class="kv"><Row k="家庭">{familyName(data, r.家庭ID)}</Row><Row k="性別">{r.性別}</Row><Contact m={r} /><Row k="國曆">{r.國曆生日}</Row><Row k="農曆">{r.農曆生日}</Row><Row k="時辰">{r.誕辰}</Row></dl>
           {stale?.length > 0 && !r._pending && <><p class="note warn">和目前的會員資料不同：{stale.join('、')}</p><button class="btn block" disabled={lock} onClick={refresh}>更新為目前會員資料</button></>}
           {m && <a class="btn block" href={`#/member/${r.個人ID}`}>看會員資料</a>}
         </section>

@@ -4,8 +4,8 @@ import { go, replace } from '../router.js';
 import { call } from '../api.js';
 import { send } from '../queue.js';
 import { membersOf, familyName, regsOf, sessionOf, sortSessions, drop } from '../data.js';
-import { byName, isOpen, mapUrl, regSummary, rocTime, uuid, money } from '../rules.js';
-import { Header, Search, Empty, Modal, Pending, Pill, Row, Field, useSess, useAction, NeedOnline } from '../components.jsx';
+import { byName, isOpen, regSummary, rocTime, uuid, money } from '../rules.js';
+import { Header, Search, Empty, Modal, Pending, Pill, Row, Contact, Field, useSess, useAction, NeedOnline } from '../components.jsx';
 
 export const hit = (m, fam, q) => !q || [m.姓名, fam, m.聯絡電話, String(m.聯絡電話 || '').replace(/\D/g, '')].some(v => String(v || '').includes(q));
 // 依家庭分組；沒有家庭的放最後
@@ -102,14 +102,10 @@ export function Member({ id }) {
           <Pending x={m} />
           <dl class="kv">
             <Row k="家庭">{fam && <a href={`#/family/${m.家庭ID}`}>{fam}</a>}</Row>
-            <Row k="性別">{m.性別}</Row><Row k="電話">{m.聯絡電話}</Row><Row k="住址">{m.住址}</Row>
+            <Row k="性別">{m.性別}</Row><Contact m={m} />
             <Row k="國曆">{m.國曆生日 || (m._pending && '上傳後換算')}</Row><Row k="農曆">{m.農曆生日 || (m._pending && '上傳後換算')}</Row><Row k="時辰">{m.誕辰}</Row>
             <Row k="註冊">{rocTime(m.註冊日期, false)}</Row>
           </dl>
-          {(m.聯絡電話 || m.住址) && <div class="pair">
-            {m.聯絡電話 && <a class="btn" href={'tel:' + m.聯絡電話.replace(/[^\d+#]/g, '')}>撥電話</a>}
-            {m.住址 && <a class="btn" target="_blank" rel="noopener noreferrer" href={mapUrl(m.住址)}>看地圖</a>}
-          </div>}
         </section>
         <h2 class="sec">報名紀錄</h2>
         {years.map(y => <ul class="list" key={y}><li><div class="row head plain"><b>{y} 年</b></div></li>

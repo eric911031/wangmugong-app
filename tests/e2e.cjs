@@ -63,13 +63,22 @@ test('會員：國曆農曆不符要選一種；西元年擋下', async t => {
 });
 test('會員：修改、離開提醒、刪除限制', async t => {
   await t.go('/members'); await t.go('/member/' + M(61)); await t.p.click('text=修改');
-  await t.p.getByLabel('電話').fill('0900-111-222');
+  await t.p.getByRole('textbox', { name: '電話' }).fill('0900-111-222');
   await t.p.locator('.tab').nth(1).click(); await t.has('還沒送出'); await t.dlg('留在這裡');
-  assert.equal(await t.p.getByLabel('電話').inputValue(), '0900-111-222');
+  assert.equal(await t.p.getByRole('textbox', { name: '電話' }).inputValue(), '0900-111-222');
   await t.btn('儲存', true); await t.has('0900-111-222');
   await t.go('/member/' + M(1)); await t.has('不能刪除');
   await t.go('/member/' + M(62)); await t.btn('刪除會員'); await t.dlg('刪除'); await t.has('已刪除');
   assert.equal(await t.db(`db => db.會員.some(m => m.個人ID === '${M(62)}')`), false);
+});
+test('會員與報名：電話和住址旁的小按鈕', async t => {
+  for (const h of ['/member/' + M(1), '/r/demo-r5']) {
+    await t.go(h);
+    const [tel, map] = [t.p.getByRole('link', { name: '打電話' }), t.p.getByRole('link', { name: '看地圖' })];
+    assert.match(await tel.getAttribute('href'), /^tel:0900\d{6}$/); assert.match(await map.getAttribute('href'), /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=%/);
+    assert.equal(await tel.count(), 1); assert.equal(await map.count(), 1);
+    const [a, b] = [await tel.boundingBox(), await map.boundingBox()]; assert.ok(a.height >= 47.5 && b.height >= 47.5 && a.y + a.height <= b.y + 1, JSON.stringify([a, b]));
+  }
 });
 test('家庭：新增、重名、刪除空家庭', async t => {
   await t.go('/members'); await t.btn('＋ 新增家庭');
@@ -179,7 +188,7 @@ test('離線補送遇到重複與衝突：由使用者處理，不會蓋掉別�
   await ctx.setOffline(true);
   await t.go('/enroll/S116-LAMP?family=demo-f18'); await t.btn('下一步'); await t.p.locator('.card').first().getByText('光明燈').click(); for (const i of [1, 2]) await t.p.locator('.card').nth(i).getByRole('button', { name: '選一樣的' }).click();
   await t.btn('核對'); await t.btn('送出 3 人'); await t.pend(1);
-  await t.go('/member-edit/' + M(63)); await t.p.getByLabel('電話').fill('0900-999-999'); await t.btn('儲存', true); await t.pend(2);
+  await t.go('/member-edit/' + M(63)); await t.p.getByRole('textbox', { name: '電話' }).fill('0900-999-999'); await t.btn('儲存', true); await t.pend(2);
   await t.other('createRegistrations', { 批次ID: 'o', 場次ID: 'S116-LAMP', 報名: [{ 報名ID: 'o1', 個人ID: M(52), 項目: ['LAMP_WANGMU'] }], 預期合計: 1000, 預期單價: { LAMP_WANGMU: 1000 } });
   const m = await t.db(`db => db.會員.find(m => m.個人ID === '${M(63)}')`); await t.other('saveMember', { ...m, 聯絡電話: '0900-888-888' });
   await ctx.setOffline(false); await t.has('有 2 筆資料需要你處理'); await t.go('/queue'); await t.has('別人先改過'); await t.p.waitForTimeout(300); await t.shot('queue-problems');
@@ -189,7 +198,7 @@ test('離線補送遇到重複與衝突：由使用者處理，不會蓋掉別�
   assert.equal(await t.db(`db => db.會員.find(m => m.個人ID === '${M(63)}').聯絡電話`), '0900-999-999');
 });
 test('登出：待上傳先提醒，登出後手機沒有信眾資料', async (t, ctx) => {
-  await ctx.setOffline(true); await t.go('/member-edit/' + M(63)); await t.p.getByLabel('電話').fill('0900-777-777'); await t.btn('儲存', true); await t.pend(1);
+  await ctx.setOffline(true); await t.go('/member-edit/' + M(63)); await t.p.getByRole('textbox', { name: '電話' }).fill('0900-777-777'); await t.btn('儲存', true); await t.pend(1);
   await t.go('/more'); await t.btn('登出'); await t.has('還有 1 筆沒有上傳'); await t.shot('logout'); await t.dlg('取消'); await ctx.setOffline(false); await t.pend(0);
   await t.go('/members'); await t.p.getByPlaceholder('找姓名').fill('趙'); await t.go('/more'); await t.btn('登出'); await t.dlg('登出'); await t.has('進入示範版');
   const left = await t.p.evaluate(ns => new Promise(r => { const q = indexedDB.open(ns); q.onsuccess = () => { const s = q.result.transaction(['kv', 'queue']), o = {}; for (const n of ['kv', 'queue']) { const g = s.objectStore(n).getAll(); g.onsuccess = () => { o[n] = g.result; }; } s.oncomplete = () => r({ ...o, ss: sessionStorage.length, ls: Object.keys(localStorage) }); }; }), NS);
@@ -204,7 +213,7 @@ test('名冊、場次複製、使用者', async t => {
   await t.go('/users'); await t.btn('＋ 新增使用者'); await t.p.getByLabel('Google 帳號').fill('New@example.com'); await t.p.getByLabel('姓名').fill('示範新人'); await t.p.locator('.modal-foot button').click(); await t.has('new@example.com');
 });
 test('重新整理後待上傳與資料還在；示範資料不送正式後端', async (t, ctx) => {
-  await ctx.setOffline(true); await t.go('/member-edit/' + M(63)); await t.p.getByLabel('電話').fill('0900-666-666'); await t.btn('儲存', true); await t.pend(1);
+  await ctx.setOffline(true); await t.go('/member-edit/' + M(63)); await t.p.getByRole('textbox', { name: '電話' }).fill('0900-666-666'); await t.btn('儲存', true); await t.pend(1);
   await t.p.evaluate(ns => localStorage.setItem(ns + ':cfg.apiUrl', 'https://script.google.com/macros/s/OTHER/exec'), NS);
   await t.p.evaluate(ns => localStorage.setItem(ns + ':cfg.mock', '0'), NS);
   const calls = []; await ctx.route('https://script.google.com/**', async r => { const b = r.request().postDataJSON(); calls.push(b.action); const data = { me: { Email: 'demo@example.com', 姓名: 'x', 角色: '管理員', sessionToken: 's1.x', sessionExp: null }, bootstrap: { 場次: [], 宮址: {} }, sync: { 會員: [], 家庭: [], 報名: [], ids: {}, serverTime: '2026-12-30 00:00:00' } }[b.action]; await r.fulfill({ json: { ok: true, data }, headers: { 'access-control-allow-origin': '*' } }); });
@@ -228,7 +237,7 @@ for (const w of [390, 320]) test(`${w}px 不破版、按鈕夠大、字夠大`, 
     await t.go(h); await t.p.waitForTimeout(250); await t.shot(`w${w}-${h.replace(/\W+/g, '_')}`);
     bad.push(...await t.p.evaluate(h => {
       const o = [], W = innerWidth; if (document.documentElement.scrollWidth > W) o.push(h + ' 橫向捲動');
-      for (const e of document.querySelectorAll('button,a.btn,a.row,a.tab,input,select,textarea,.check')) { const r = e.getBoundingClientRect(); if (r.width && e.type !== 'checkbox' && r.height < 47.5) o.push(`${h} 太矮 ${Math.round(r.height)} ${e.textContent.slice(0, 12) || e.type}`); if (r.right > W + 1) o.push(`${h} 超出 ${e.textContent.slice(0, 12)}`); }
+      for (const e of document.querySelectorAll('button,a.btn,a.mini,a.row,a.tab,input,select,textarea,.check')) { const r = e.getBoundingClientRect(); if (r.width && e.type !== 'checkbox' && r.height < 47.5) o.push(`${h} 太矮 ${Math.round(r.height)} ${e.textContent.slice(0, 12) || e.type}`); if (r.right > W + 1) o.push(`${h} 超出 ${e.textContent.slice(0, 12)}`); }
       for (const e of document.querySelectorAll('.app *')) if ([...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 15) o.push(`${h} 字太小 ${e.textContent.slice(0, 12)}`);
       return o;
     }, h));

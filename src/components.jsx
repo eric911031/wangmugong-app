@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { local, sess } from './ns.js';
 import { useStore, getState, toast } from './store.js';
 import { back, go } from './router.js';
-import { cls, money, isPaid, isDou, isBuyun, activeItems, items, DOUFU, amountOf, byName } from './rules.js';
+import { cls, money, isPaid, mapUrl, telUrl, isDou, isBuyun, activeItems, items, DOUFU, amountOf, byName } from './rules.js';
 import { membersOf } from './data.js';
 import { errText } from './api.js';
 import { sync } from './data.js';
@@ -147,6 +147,12 @@ export function Progress({ r }) {
 }
 export const NeedOnline = ({ what = '這個動作' }) => { const { online } = useStore(); return online ? null : <p class="note warn">目前沒有網路，{what}要連線才能使用。</p>; };
 export const Row = ({ k, children }) => children || children === 0 ? <><dt>{k}</dt><dd>{children}</dd></> : null;
+// 欄位旁的小按鈕：看起來小，可點的範圍（.mini）仍有 48px 高
+const Act = ({ k, text, href, label, name, ...a }) => <><dt>{k}</dt><dd class="act"><span>{text}</span><a class="mini" href={href} aria-label={`${label} ${name || ''} ${text}`} {...a}><span>{label}</span></a></dd></>;
+export const Contact = ({ m }) => <>
+  {m.聯絡電話 && (telUrl(m.聯絡電話) ? <Act k="電話" text={m.聯絡電話} href={telUrl(m.聯絡電話)} label="打電話" name={m.姓名} /> : <Row k="電話">{m.聯絡電話}</Row>)}
+  {m.住址 && <Act k="住址" text={m.住址} href={mapUrl(m.住址)} label="看地圖" name={m.姓名} target="_blank" rel="noopener noreferrer" />}
+</>;
 
 // 名字與金額的核對表
 export function MoneyTable({ rows, total }) {
