@@ -1,6 +1,5 @@
 # 推到 main 後自動測試、建置並發布到 GitHub Pages。
-# 還沒設定 VITE_API_URL（後端網址）時發布示範版（虛構資料）；設定後發布正式版。
-# Settings › Secrets and variables › Actions › Variables：VITE_API_URL、VITE_GOOGLE_CLIENT_ID
+# 根目錄是連後端的版本，demo/ 是虛構資料的示範版。
 # 安全：每個 action 都固定到 commit SHA（後面註明版本），由 Dependabot 每週提出更新 PR。
 name: Deploy to GitHub Pages
 on:
@@ -22,10 +21,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
-      - run: if [ -n "$VITE_API_URL" ]; then npm run build; else npm run build:demo && mv dist-demo dist; fi
-        env:
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
-          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+      - run: npm run build && npm run build:demo && mv dist-demo dist/demo
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with: { path: dist }

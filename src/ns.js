@@ -2,7 +2,8 @@
 // 同一個 github.io 帳號底下的多個 App 共用儲存空間，程式裡不要直接用 localStorage／sessionStorage。
 import app from '../app.config.js';
 
-export const APP_ID = app.id;
+// 示範版放在同一個網站的 demo/，用另一個識別，登入和資料都和正式的分開
+export const APP_ID = app.id + (import.meta.env?.VITE_ALLOW_MOCK === '1' ? '-demo' : '');
 const P = APP_ID + ':';
 
 const wrap = get => ({

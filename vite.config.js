@@ -3,6 +3,8 @@ import preact from '@preact/preset-vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import app from './app.config.js';
 
+const DEMO = process.env.VITE_ALLOW_MOCK === '1';
+const NAME = app.name + (DEMO ? '（示範）' : ''), SHORT = DEMO ? '王母宮示範' : app.shortName;
 // Content-Security-Policy（只加在建置結果；開發伺服器需要 inline 腳本做熱更新）。
 // - script：自己 + Google 登入（GIS）
 // - connect：自己 + Apps Script（POST 會轉址到 script.googleusercontent.com）+ GIS
@@ -27,8 +29,8 @@ const CSP = [
 const appName = {
   name: 'app-name',
   transformIndexHtml: html => html
-    .replace(/<title>.*?<\/title>/, `<title>${app.name}</title>`)
-    .replace(/(apple-mobile-web-app-title" content=")[^"]*/, `$1${app.shortName}`)
+    .replace(/<title>.*?<\/title>/, `<title>${NAME}</title>`)
+    .replace(/(apple-mobile-web-app-title" content=")[^"]*/, `$1${SHORT}`)
     .replace(/(theme-color" content=")[^"]*/, `$1${app.themeColor}`)
 };
 const cspPlugin = {
@@ -52,8 +54,8 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['icon-180.png', 'icon.svg'],
       manifest: {
-        name: app.name,
-        short_name: app.shortName,
+        name: NAME,
+        short_name: SHORT,
         description: app.description,
         lang: 'zh-Hant-TW',
         start_url: './',
@@ -76,7 +78,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg}'],
         navigateFallback: 'index.html',
         // 後端 API 與 Google 登入一律走網路，不快取
-        navigateFallbackDenylist: [/^\/__/]
+        navigateFallbackDenylist: [/^\/__/, /\/demo(\/|$)/]
       }
     })
   ]

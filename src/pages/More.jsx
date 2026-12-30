@@ -2,7 +2,7 @@ import app from '../../app.config.js';
 import { useState } from 'preact/hooks';
 import { useStore, ask, toast } from '../store.js';
 import { go } from '../router.js';
-import { config, VERSION, DEV_TOOLS, validApiUrl, validClientId } from '../config.js';
+import { config, VERSION, STAGE, DEV_TOOLS, validApiUrl, validClientId } from '../config.js';
 import { flush } from '../queue.js';
 import { sync } from '../data.js';
 import { logout, myPending } from '../session.js';
@@ -45,7 +45,7 @@ export function More() {
         </ul>
         <section class="card"><p><b>{user.姓名 || user.Email}</b><br /><small>{user.Email}・{user.角色}</small></p><button class="btn danger block" disabled={busy} onClick={out}>{busy ? '處理中…' : '登出'}</button></section>
         {DEV_TOOLS && config.mock && <button class="btn block" onClick={reset}>重設示範資料</button>}
-        <p class="center"><small>版本 {VERSION}{config.mock ? '（示範版）' : ''}　<a href="#/settings">設定</a></small></p>
+        <p class="center"><small>版本 {VERSION}{config.mock ? '（示範版）' : STAGE && `（${STAGE}）`}　<a href="#/settings">設定</a></small></p>
       </main>
     </>
   );

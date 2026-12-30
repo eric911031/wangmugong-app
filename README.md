@@ -2,7 +2,7 @@
 
 廟方人員使用的手機網頁 App（Vite + Preact，可加到主畫面）。這個專案只有畫面程式，不含信眾資料、金鑰或後端程式。
 
-示範版：https://eric911031.github.io/wangmugong-app/ （人名和資料都是虛構的，只存在你的瀏覽器）
+示範版：https://eric911031.github.io/wangmugong-app/demo/ （人名和資料都是虛構的，只存在你的瀏覽器）
 
 ## 開發
 
@@ -15,11 +15,7 @@ npm run test:e2e     # 瀏覽器測試，需要先建置並開好預覽，見 te
 
 ## 部署
 
-推到 `main` 會先測試再發布到 GitHub Pages。兩個 repository variables 決定版本：
-
-| 變數 | 說明 |
-|---|---|
-| `VITE_API_URL` | 後端網址。空白時發布示範版 |
-| `VITE_GOOGLE_CLIENT_ID` | Google 登入的用戶端 ID（公開值，不是密鑰） |
+推到 `main` 會先測試再發布到 GitHub Pages：根目錄是連後端的版本（要登入），`demo/` 是示範版。
+後端網址、用戶端 ID（都是公開值）和「測試版」標示在 `src/config.js`。
 
 請勿把用戶端密鑰、信眾資料或後端金鑰放進這個專案。

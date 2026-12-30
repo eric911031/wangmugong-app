@@ -1,7 +1,7 @@
 import app from '../../app.config.js';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { auth, renderGoogleButton, redirectLogin, redirectError } from '../auth.js';
-import { config, DEV_TOOLS } from '../config.js';
+import { config, DEV_TOOLS, STAGE } from '../config.js';
 import { ask } from '../store.js';
 
 export function Login({ onLogin, expired, error }) {
@@ -25,11 +25,12 @@ export function Login({ onLogin, expired, error }) {
         <p class="note">示範版：裡面的人名和資料都是虛構的，請不要輸入真的信眾資料。</p>
         <button class="btn primary block" onClick={() => { auth.setMock('demo@example.com'); onLogin(); }}>進入示範版</button>
       </>}
-      {config.clientId ? <>
-        <p>{demo ? '也可以測試 Google 登入：' : '請用登記過的 Google 帳號登入'}</p>
+      {!demo && STAGE && <p class="note">{STAGE}：資料只存在測試用的試算表，不會動到正式資料。</p>}
+      {demo ? null : config.clientId ? <>
+        <p>請用登記過的 Google 帳號登入</p>
         <div ref={btn} class="gbtn" />
         <button class="btn block" onClick={redirectLogin}>上面的按鈕沒反應，換一種方式登入</button>
-      </> : !demo && <p class="note warn">還沒設定 Google 登入。</p>}
+      </> : <p class="note warn">還沒設定 Google 登入。</p>}
       {(err || error) && <p class="note alert" role="alert">{error || err}</p>}
       {config.overridden && <button class="btn block" onClick={resetCfg}>恢復預設設定</button>}
     </main>

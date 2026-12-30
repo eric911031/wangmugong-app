@@ -6,7 +6,7 @@ let pw; try { pw = require('playwright'); } catch { pw = require(require('child_
 const { chromium, devices } = pw;
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const OUT = process.argv[2] || '', ONLY = process.argv[3] || '';
-const U = 'http://localhost:4173/', P = 'http://localhost:4174/', NS = 'wangmugong-app';
+const U = 'http://localhost:4173/', P = 'http://localhost:4174/', NS = 'wangmugong-app-demo', PNS = 'wangmugong-app';
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const tests = [];
 const test = (n, f, o = {}) => tests.push({ n, f, o });
@@ -218,7 +218,7 @@ test('正式版：沒有示範入口、CSP 沒有擋到自己、被強制登出'
   let kick = false; await ctx.route('https://accounts.google.com/**', r => r.abort());
   await ctx.route('https://script.google.com/**', async r => { const b = r.request().postDataJSON(); const data = { me: { Email: 'a@example.com', 姓名: '測', 角色: '管理員', sessionToken: 's1.y', sessionExp: null }, bootstrap: { 場次: [], 宮址: {} }, sync: { 會員: [], 家庭: [], 報名: [], ids: { 會員: [], 家庭: [], 報名: [] }, serverTime: '2026-12-30 00:00:00' } }[b.action]; await r.fulfill({ json: kick ? { ok: false, error: { code: 'UNAUTHENTICATED', message: '請重新登入' } } : { ok: true, data }, headers: { 'access-control-allow-origin': '*' } }); });
   await t.p.goto(P); await t.has('請用登記過的 Google 帳號登入'); assert.ok(!(await t.txt()).includes('示範')); await t.shot('login-prod');
-  await t.p.evaluate(ns => localStorage.setItem(ns + ':auth', JSON.stringify({ kind: 'google', sessionToken: 's1.y', email: 'a@example.com' })), NS); await t.p.reload(); await t.p.waitForSelector('.tabs'); await t.has('還沒有會員');
+  await t.p.evaluate(ns => localStorage.setItem(ns + ':auth', JSON.stringify({ kind: 'google', sessionToken: 's1.y', email: 'a@example.com' })), PNS); await t.p.reload(); await t.p.waitForSelector('.tabs'); await t.has('還沒有會員');
   kick = true; await t.p.reload(); await t.has('Google 帳號登入'); assert.deepEqual(errs, []);
 }, { raw: true });
 for (const w of [390, 320]) test(`${w}px 不破版、按鈕夠大、字夠大`, async t => {
