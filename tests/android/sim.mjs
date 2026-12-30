@@ -52,7 +52,7 @@ const ev = async x => (await cdp('Runtime.evaluate', { expression: x, returnByVa
 async function text(t, ms = 10000) { const e = Date.now() + ms; let b = ''; while (Date.now() < e) { b = await ev('document.body.innerText'); if (b.includes(t)) return; await sleep(400); } throw new Error('看不到：' + t); }
 let top0 = 0;
 async function touch(find) { // 網頁座標換成螢幕座標後真的點下去
-  const r = await ev(`(() => { const e = ${find}; if (!e) return null; const b = e.getBoundingClientRect(), v = visualViewport; return { x: b.x + b.width / 2, y: b.y + b.height / 2, h: v.height, w: innerWidth, H: screen.height, k: innerHeight }; })()`);
+  const r = await ev(`(() => { const e = ${find}; if (!e) return null; const b = e.getBoundingClientRect(), v = visualViewport; return { x: b.x + b.width / 2, y: b.y + b.height / 2 - v.offsetTop, h: v.height, w: innerWidth, H: screen.height, k: innerHeight }; })()`);
   if (!r) throw new Error('網頁裡找不到 ' + find);
   if (r.y > r.h) throw new Error('按鈕被鍵盤蓋住：' + find);
   const f = 1080 / r.w; top0 ||= Math.round(2400 - 63 - r.k * f); // 網頁下緣＝手勢列上緣
