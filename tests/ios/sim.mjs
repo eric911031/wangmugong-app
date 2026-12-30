@@ -32,16 +32,18 @@ async function tap(...l) { const e = await seek(eq(...l), 10000) || await seek(l
 async function swipe(direction = 'up') { await d.execute('mobile: swipe', { direction }); await sleep(500); }
 async function tapScroll(...l) { for (let i = 0; i < 7; i++) { const e = await seek(eq(...l), 1200); if (e) { await e.click(); return sleep(500); } await swipe(); } throw new Error('捲動後仍找不到：' + l.join('／')); }
 const open = async u => { await d.execute('mobile: activateApp', { bundleId: SAFARI }); await d.execute('mobile: deepLink', { url: u, bundleId: SAFARI }); await sleep(4000); };
+async function clear() { for (let i = 0; i < 3; i++) { const e = await seek('name == "PopoverDismissRegion"', 1500); if (!e) break; await e.click(); await sleep(1200); } const g = await seek('type == "XCUIElementTypeButton" AND label == "Close"', 1000); if (g) { await g.click(); await sleep(1500); } }
 async function addHome(u, name) {
   await open(u); await shot('safari-' + name); await src('safari-' + name);
-  if (!await seek(eq('ShareButton', 'Share'), 3000)) await tap('MoreMenuButton', 'More', 'PageFormatMenuButton');
+  await clear(); await shot('cleared');
+  if (!await seek(eq('ShareButton', 'Share'), 2000)) { await tap('MoreMenuButton', 'More'); await sleep(1000); await shot('more-' + name); await src('more-' + name); }
   await tap('ShareButton', 'Share'); await sleep(1500); await shot('share-' + name); await src('share-' + name);
   for (let i = 0; i < 6; i++) { const e = await seek(eq('Add to Home Screen'), 1000); if (e) { await e.click(); break; } const m = await seek(eq('View More', 'More'), 500); if (i === 3 && m) await m.click(); else await swipe(); if (i === 5) throw new Error('分享選單沒有「加入主畫面」'); }
   await sleep(1500); await shot('add-' + name); await src('add-' + name);
   await tap('Add'); await sleep(2500);
 }
 async function launch(name) {
-  await d.execute('mobile: pressButton', { name: 'home' }); await sleep(1000);
+  await d.execute('mobile: pressButton', { name: 'home' }); await sleep(1500); await d.execute('mobile: activateApp', { bundleId: 'com.apple.springboard' }); await sleep(1000);
   for (let i = 0; i < 4; i++) { const e = await seek(`type == "XCUIElementTypeIcon" AND (${eq(name)})`, 1500); if (e) { await e.click(); return sleep(4000); } await swipe('left'); }
   await shot('no-icon'); await src('no-icon'); throw new Error('主畫面沒有圖示 ' + name);
 }
