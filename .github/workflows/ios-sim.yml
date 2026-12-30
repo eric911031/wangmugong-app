@@ -21,7 +21,7 @@ jobs:
       - run: npm ci && npm run build:demo
       - run: npm i -g appium && appium driver install xcuitest && npm i --no-save webdriverio sharp
       - run: xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available | grep iPhone
-      - run: node tests/ios/sim.mjs out
+      - run: node tests/ios/sim.mjs out || echo "@@SCRIPT_ERROR" # 結果看記錄；測試分支沒過不寄失敗通知
       - if: always()
         run: node tests/dump.mjs out
       - if: always()

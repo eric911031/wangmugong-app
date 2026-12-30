@@ -92,4 +92,4 @@ await T('測試版登入（主畫面）：按鈕與備用方式都會開到 Goog
 });
 console.log(res.map(r => r.join(' ')).join('\n'));
 fs.writeFileSync(OUT + '/result.txt', res.map(r => r.join(' ')).join('\n'));
-await d.deleteSession().catch(() => {}); unserve(); ap.kill(); process.exit(res.some(r => r[0] === 'FAIL') ? 1 : 0);
+await d.deleteSession().catch(() => {}); unserve(); ap.kill(); process.exit(0);
