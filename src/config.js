@@ -10,7 +10,7 @@ function ls(key) { try { return local.getItem(key) || ''; } catch { return ''; }
 export const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_ALLOW_MOCK === '1';
 
 // Google 登入用戶端 ID（公開值，不是密碼）
-const DEFAULT_CLIENT_ID = ''; // 填這個專案自己的用戶端 ID
+const DEFAULT_CLIENT_ID = '291898913003-mvmiui572mv6j3oqgtmu584p9eobtddr.apps.googleusercontent.com';
 // 後端 Web App 網址（也可用 repo 變數 VITE_API_URL 覆蓋）
 const DEFAULT_API_URL = ''; // 填這個專案自己的 /exec 網址，不要沿用別的專案
 
