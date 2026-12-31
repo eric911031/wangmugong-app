@@ -24,8 +24,7 @@ jobs:
           sleep 4
           mkdir -p shots; export LANG=C.UTF-8
           sed 's/const { chromium, devices } = pw;/const { webkit: chromium, devices } = pw;/' tests/e2e.cjs > tests/e2e-webkit.cjs
-          node tests/real.cjs tests/samples shots webkit || echo "@@REAL_ERROR"
-          node tests/e2e-webkit.cjs shots 名冊 || echo "@@E2E_ERROR"
+          node tests/diag.cjs
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: webkit-shots, path: shots, retention-days: 7 }
