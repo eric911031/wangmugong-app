@@ -15,7 +15,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm }
-      - run: npm ci && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps webkit
+      - run: npm ci && npm i --no-save playwright@1.63.0 && timeout 240 npx playwright install --with-deps webkit
       - run: |
           npm run build:demo
           VITE_API_URL=https://script.google.com/macros/s/TEST/exec VITE_GOOGLE_CLIENT_ID=1-a.apps.googleusercontent.com npm run build
