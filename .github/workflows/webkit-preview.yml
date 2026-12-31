@@ -19,13 +19,14 @@ jobs:
       - run: |
           npm run build:demo
           VITE_API_URL=https://script.google.com/macros/s/TEST/exec VITE_GOOGLE_CLIENT_ID=1-a.apps.googleusercontent.com npm run build
-          mkdir -p dist-demo/raw; cp node_modules/pdfjs-dist/legacy/build/pdf.min.mjs node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs tests/samples/glyph.pdf tests/samples/demo.pdf dist-demo/raw/
           (npx vite preview --strictPort --outDir dist-demo --port 4173 >/dev/null 2>&1 &)
           (npx vite preview --strictPort --port 4174 >/dev/null 2>&1 &)
           sleep 4
           mkdir -p shots; export LANG=C.UTF-8
           sed 's/const { chromium, devices } = pw;/const { webkit: chromium, devices } = pw;/' tests/e2e.cjs > tests/e2e-webkit.cjs
-          node tests/diag.cjs
+          node tests/real.cjs tests/samples shots webkit || echo "@@REAL_ERROR"
+          node tests/e2e-webkit.cjs shots 名冊 || echo "@@E2E_ERROR"
+          node -e "const s=require('fs');for(const f of ['pv-S116-DOU.png'])console.log('@@IMG'+s.readFileSync('shots/'+f).toString('base64')+'@@END')"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: webkit-shots, path: shots, retention-days: 7 }

@@ -21,7 +21,8 @@ export function PdfView({ file }) {
     (async () => {
       const [m, data] = await Promise.all([load(), file.arrayBuffer()]);
       if (!live) return;
-      task = m.getDocument({ data, isEvalSupported: false });
+      // 圖片用 PDF.js 自己的解碼：Safari 26 走瀏覽器解碼時，JPEG 會變成空白
+      task = m.getDocument({ data, isImageDecoderSupported: false, isOffscreenCanvasSupported: false });
       const pdf = await task.promise, l = [];
       for (let i = 1; i <= pdf.numPages; i++) l.push(await pdf.getPage(i));
       if (live) setPages(l);
