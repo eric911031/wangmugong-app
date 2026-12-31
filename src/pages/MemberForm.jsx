@@ -16,16 +16,21 @@ export function MemberForm({ id, query }) {
   const { data } = useStore();
   const old = id ? data.會員.get(id) : null;
   if (id && !old) return <Gone title="會員" />;
-  return <Form old={old} family={query.family || ''} />;
+  return <NewOrEdit key={id || 'new'} old={old} family={query.family || ''} />;
+}
+// 新增可以一位接一位：每存一位就換一張空白表單，帶入同一個家庭和住址
+function NewOrEdit({ old, family }) {
+  const [next, setNext] = useState({ n: 0, 家庭ID: family });
+  return <Form key={next.n} old={old} family={next.家庭ID} addr={next.住址} onNext={old ? null : d => { setNext({ n: next.n + 1, 家庭ID: d.家庭ID, 住址: d.家庭ID ? d.住址 : '' }); scrollTo(0, 0); }} />;
 }
 // onDone：在報名流程裡新增。存好後交回會員，不離開報名
-export function Form({ old, family, name = '', phone = '', onDone }) {
+export function Form({ old, family, name = '', phone = '', addr: lastAddr = '', onDone, onNext }) {
   const { data } = useStore();
   const [newId] = useState(() => old?.個人ID || uuid());
   const [ver] = useState(old?.更新時間);
   const [init] = useState(() => {
     const addr = family ? [...new Set(membersOf(data, family).map(m => m.住址).filter(Boolean))] : [];
-    return { 家庭ID: old?.家庭ID ?? family, 姓名: old?.姓名 || name, 性別: old?.性別 || '', 聯絡電話: old?.聯絡電話 || phone, 住址: old?.住址 || (!old && addr.length === 1 ? addr[0] : ''), 誕辰: old?.誕辰 || '',
+    return { 家庭ID: old?.家庭ID ?? family, 姓名: old?.姓名 || name, 性別: old?.性別 || '', 聯絡電話: old?.聯絡電話 || phone, 住址: old?.住址 || (old ? '' : lastAddr || (addr.length === 1 ? addr[0] : '')), 誕辰: old?.誕辰 || '',
       s: { ...blank, ...parseSolar(old?.國曆生日) }, l: { ...blank, ...parseLunar(old?.農曆生日) } };
   });
   const [f, setF] = useState(init);
@@ -40,7 +45,7 @@ export function Form({ old, family, name = '', phone = '', onDone }) {
   // 原本的文字認不出來（舊格式）又沒改：原樣送回
   const text = (k, o, i, fmt) => JSON.stringify(o) === JSON.stringify(i) && old ? old[k] || '' : has(o) ? fmt(nums(o)) : '';
 
-  const save = () => run(async () => {
+  const save = again => run(async () => {
     const e = {};
     if (!f.姓名.trim()) e.姓名 = '請填姓名';
     if (!f.性別) e.性別 = '請選性別';
@@ -65,6 +70,7 @@ export function Form({ old, family, name = '', phone = '', onDone }) {
       await remove(r.item.id);
       return toast(r.error, 'err', 6000);
     }
+    if (again) { report(r, `已新增 ${d.姓名}，請填下一位`); return onNext(d, newId); }
     report(r, onDone ? `已新增 ${d.姓名}，接著報名` : undefined);
     if (onDone) onDone(newId); else if (old) back('/member/' + newId, true); else replace('/member/' + newId);
   });
@@ -105,7 +111,8 @@ export function Form({ old, family, name = '', phone = '', onDone }) {
         <p class="note">生日填國曆或農曆其中一種就好，另一種會自動換算。</p>
         {D('s')}
         {D('l', true)}
-        <button class="btn primary block" disabled={busy} onClick={save}>{busy ? '儲存中…' : onDone ? '儲存並加入報名' : '儲存'}</button>
+        <button class="btn primary block" disabled={busy} onClick={() => save(false)}>{busy ? '儲存中…' : onDone ? '儲存並加入報名' : '儲存'}</button>
+        {onNext && <button class="btn block" disabled={busy} onClick={() => save(true)}>儲存並新增下一位{f.家庭ID ? '家人' : ''}</button>}
       </main>
       {pick && <FamilyPicker value={f.家庭ID} onClose={() => setPick(false)} onPick={v => { set({ 家庭ID: v }); setPick(false); }} />}
     </>

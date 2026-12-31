@@ -45,6 +45,7 @@ test('顯示', () => {
 });
 test('分組：沒有家庭的自成一組；用報名當時的家庭', () => {
   const g = R.groupRegs([{ 家庭ID: 'f', 個人ID: '1', 姓名: '甲', 應繳金額: 100, 繳費狀態: '未繳費' }, { 家庭ID: 'f', 個人ID: '2', 應繳金額: 50, 繳費狀態: '已繳費' }, { 個人ID: '3', 姓名: '丙' }, { 個人ID: '4', 姓名: '丁' }], () => '陳家');
+  assert.deepEqual(g.map(x => x.合計), [...g].map(x => x.報名.reduce((a, r) => a + (r.應繳金額 || 0), 0)));
   assert.equal(g.length, 3);
   const f = g.find(x => x.家庭ID === 'f');
   assert.equal(f.已繳, 1); assert.equal(f.未繳合計, 100);

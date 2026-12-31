@@ -20,7 +20,7 @@ export function Enroll({ id, query }) {
   const [other, setOther] = useState(!fam && !query.member);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(() => {
-    const ids = query.member ? [query.member] : query.family ? membersOf(data, query.family).map(m => m.個人ID) : [];
+    const ids = query.member ? [query.member] : query.family && !query.add ? membersOf(data, query.family).map(m => m.個人ID) : []; // 加報：由使用者自己勾要加的人
     return s ? ids.filter(i => data.會員.has(i) && !taken.has(i)).slice(0, MAX_BATCH).map(i => ({ 個人ID: i, 報名ID: uuid(), 備註: '', ...fresh(s) })) : [];
   });
   const [batch] = useState(uuid);
@@ -29,7 +29,7 @@ export function Enroll({ id, query }) {
   const [notice, setNotice] = useState('');
   const [bad, setBad] = useState('');
   const [busy, run] = useAction();
-  const dirty = step > 1 || sel.some(e => e.項目?.length || e.斗府 || e.金紙份數 > 0 || e.備註) || (!query.member && !query.family && sel.length > 0) || added.some(i => sel.some(e => e.個人ID === i));
+  const dirty = step > 1 || sel.some(e => e.項目?.length || e.斗府 || e.金紙份數 > 0 || e.備註) || (!query.member && (!query.family || query.add) && sel.length > 0) || added.some(i => sel.some(e => e.個人ID === i));
   useGuard(dirty && !busy, '這次的報名還沒送出，離開後不會建立任何報名。');
   if (!s) return <Gone title="報名" />;
   if (!isOpen(s)) return <><Header title={s.場次名稱} backTo="/reg" /><main class="page"><Empty>這個場次目前沒有開放報名。</Empty></main></>;
@@ -45,12 +45,14 @@ export function Enroll({ id, query }) {
   const { new: adding, ...keep } = query;
   const add = p => { setPre(p); go(qs({ ...keep, new: 1 })); };
   const onAdded = i => {
+    take(i); setQ(''); back(qs(keep), true);
+  };
+  const take = i => {
     setAdded([...added, i]);
     if (sel.length < MAX_BATCH) setSel([...sel, { 個人ID: i, 報名ID: uuid(), 備註: '', ...fresh(s) }]);
     else toast(`會員已新增。一次最多報名 ${MAX_BATCH} 人，這位請下一次再報名`, 'warn', 5000);
-    setQ(''); back(qs(keep), true);
   };
-  if (adding) return <Form old={null} family={pre.家庭ID || ''} name={pre.姓名} phone={pre.電話} onDone={onAdded} />;
+  if (adding) return <Form key={added.length} old={null} family={pre.家庭ID || ''} name={pre.姓名} phone={pre.電話} addr={pre.住址} onDone={onAdded} onNext={(d, i) => { take(i); setPre({ 家庭ID: d.家庭ID, 住址: d.家庭ID ? d.住址 : '' }); setQ(''); scrollTo(0, 0); }} />;
   const upd = (i, e) => { setSel(sel.map(x => x.個人ID === i ? e : x)); setBad(''); };
   const to = n => { setStep(n); setBad(''); scrollTo(0, 0); };
   function review() {
@@ -79,7 +81,8 @@ export function Enroll({ id, query }) {
     report(r, `已報名 ${sel.length} 人`);
     // 接著就能收款：同一家的人直接到這家的收款畫面
     const keys = [...new Set(sel.map(e => groupKey({ ...data.會員.get(e.個人ID), 個人ID: e.個人ID })))];
-    replace(keys.length === 1 ? `/payfam/${encodeURIComponent(id)}/${encodeURIComponent(keys[0])}` : `/session/${encodeURIComponent(id)}`);
+    const to = keys.length === 1 ? `/payfam/${encodeURIComponent(id)}/${encodeURIComponent(keys[0])}` : `/session/${encodeURIComponent(id)}`;
+    if (query.add && keys[0] === 'f:' + fam && keys.length === 1) back(to, true); else replace(to); // 加報是從這家的畫面來的，回到同一頁
   });
   const groups = other ? grouped(data, q.trim()) : fam ? [{ f: data.家庭.get(fam), l: membersOf(data, fam) }] : [{ f: null, l: [data.會員.get(query.member)].filter(Boolean) }];
   // 找不到時，把輸入的姓名或電話帶進新增會員

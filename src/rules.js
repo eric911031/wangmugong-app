@@ -72,6 +72,7 @@ export function groupRegs(regs, familyName) {
   const out = [...m.values()];
   for (const g of out) {
     g.已繳 = g.報名.filter(isPaid).length;
+    g.合計 = g.報名.reduce((a, r) => a + (+r.應繳金額 || 0), 0);
     g.未繳合計 = g.報名.filter(r => !isPaid(r)).reduce((a, r) => a + (+r.應繳金額 || 0), 0);
   }
   return out.sort((a, b) => byName(a.名稱, b.名稱));

@@ -40,14 +40,14 @@ const M = i => 'demo-m' + i;
 test('會員：新增、只填國曆會換算農曆、同名提醒、家人建議', async t => {
   await t.go('/member-new?family=demo-f20');
   assert.match(await t.p.locator('textarea').inputValue(), /假想路20號/);
-  await t.btn('儲存'); await t.has('請填姓名');
+  await t.btn('儲存', true); await t.has('請填姓名');
   await t.p.getByLabel('姓名').fill('趙大寶'); await t.has('已經有同名的人');
   await t.btn('女');
   const s = t.p.getByRole('group', { name: '國曆生日' }).locator('input');
   await s.nth(0).fill('80'); await s.nth(1).fill('2'); await s.nth(2).fill('30');
-  await t.btn('儲存'); await t.has('沒有民國 80 年 2 月 30 日');
+  await t.btn('儲存', true); await t.has('沒有民國 80 年 2 月 30 日');
   await s.nth(1).fill('5'); await s.nth(2).fill('12'); await t.shot('member-form');
-  await t.btn('儲存'); await t.has('已經有 1 位'); await t.shot('member-same'); await t.dlg('照樣新增');
+  await t.btn('儲存', true); await t.has('已經有 1 位'); await t.shot('member-same'); await t.dlg('照樣新增');
   await t.has('農曆80年三月廿八');
 });
 test('會員：國曆農曆不符要選一種；西元年擋下', async t => {
@@ -55,10 +55,10 @@ test('會員：國曆農曆不符要選一種；西元年擋下', async t => {
   await t.p.getByLabel('姓名').fill('測試甲'); await t.btn('男');
   const s = t.p.getByRole('group', { name: '國曆生日' }).locator('input');
   await s.nth(0).fill('1991'); await s.nth(1).fill('5'); await s.nth(2).fill('12');
-  await t.btn('儲存'); await t.has('不是西元年'); await s.nth(0).fill('80');
+  await t.btn('儲存', true); await t.has('不是西元年'); await s.nth(0).fill('80');
   const l = t.p.getByRole('group', { name: '農曆生日' });
   await l.locator('input').first().fill('80'); await l.locator('select').nth(0).selectOption('1'); await l.locator('select').nth(1).selectOption('1');
-  await t.btn('儲存'); await t.has('國曆和農曆不是同一天'); await t.shot('birthday-choice');
+  await t.btn('儲存', true); await t.has('國曆和農曆不是同一天'); await t.shot('birthday-choice');
   await t.dlg('農曆對'); await t.has('80/02/15'); await t.pend(0);
 });
 test('會員：修改、離開提醒、刪除限制', async t => {
@@ -270,6 +270,37 @@ test('報名時新增會員：離線也能做，恢復後先送家庭和會員�
   await t.btn('選擇家庭'); await t.btn('＋ 新增家庭'); await t.p.getByLabel('家庭名稱').fill('離線乙家（示範）'); await t.p.locator('.modal-foot button').click(); await t.btn('儲存並加入報名'); await t.has('已選：離線乙');
   await t.btn('下一步'); await t.btn('東斗'); await t.btn('核對'); await t.btn('送出 1 人'); await t.pend(3); await ctx.setOffline(false); await t.pend(0);
   const r = await t.db("db => { const r = db.報名.find(r => r.姓名 === '離線乙'); return [r.場次ID, db.家庭.find(f => f.家庭ID === r.家庭ID)?.家庭名稱, r.農曆生日]; }"); assert.deepEqual(r.slice(0, 2), ['S116-BUYUN', '離線乙家（示範）']); assert.ok(r[2]);
+});
+test('報名頁：以家庭顯示、列出成員和合計，可切換個人；補運篩選可組合，返回保留', async t => {
+  await t.go('/session/S116-BUYUN'); const rows = t.p.locator('main .list .row');
+  const want = await t.db("db => { const l = db.報名.filter(r => r.場次ID === 'S116-BUYUN'), f = new Set(l.map(r => r.家庭ID || r.個人ID)); return [f.size, l.length, l.filter(r => r.家庭ID === 'demo-f7').map(r => r.姓名).join('、'), l.filter(r => r.家庭ID === 'demo-f7').reduce((a, r) => a + r.應繳金額, 0), l.filter(r => r.繳費狀態 === '已繳費' && r.疏文封條 && !r.衣服).length]; }");
+  assert.equal(await rows.count(), want[0]); const row = await rows.filter({ hasText: want[2] }).innerText(); assert.ok(row.includes('NT$' + want[3].toLocaleString('en-US')) && row.includes('✓ 已繳'), row); await t.shot('session-family');
+  await t.btn('個人名單'); assert.equal(await rows.count(), want[1]);
+  await t.btn('已繳 '); await t.p.click('summary'); const g = (k, v) => t.p.getByRole('group', { name: k }).getByRole('button', { name: v }).click();
+  await g('疏文封條', '已完成'); await g('衣服', '未完成'); assert.ok(want[4] > 0); assert.equal(await rows.count(), want[4]);
+  await t.btn('家庭名單'); const n = await rows.count(); await t.shot('session-filter'); await rows.first().click(); await t.has('全家工作進度'); await t.p.goBack(); await t.p.waitForTimeout(300); assert.equal(await rows.count(), n);
+});
+test('家庭畫面：加報家人、刪除某人的報名、繳清仍顯示合計、補運顯示時辰', async t => {
+  const regs = () => t.db("db => db.報名.filter(r => r.場次ID === 'S116-BUYUN' && r.家庭ID === 'demo-f5').length");
+  await t.go('/session/S116-BUYUN'); const n = await regs(); await t.p.locator('main .list .row', { hasText: '周家' }).click(); await t.has('全家工作進度'); await t.shot('payfam-edit');
+  await t.p.getByRole('link', { name: '加報家人' }).click(); await t.has('已報名'); assert.equal(await t.p.locator('.bar .sum').innerText(), '0 人');
+  await t.btn('＋ 新增這一家的人'); await fillNew(t, '周阿嬤', '30'); await t.p.getByLabel('出生時辰').selectOption('酉時'); await t.btn('儲存並加入報名'); await t.has('1 人'); await t.btn('下一步'); await t.btn('西斗'); await t.btn('核對'); await t.btn('送出 1 人');
+  await t.has('全家工作進度'); await t.has('周阿嬤'); await t.has('・酉時'); assert.equal(await regs(), n + 1); await t.shot('payfam-added');
+  await t.p.locator('main .list .row', { hasText: '周阿嬤' }).click(); await t.has('報名時的個人資料'); assert.equal(await t.p.locator('dt:text-is("時辰") + dd').innerText(), '酉時'); await t.p.goBack();
+  await t.btn('刪除報名'); await t.has('要刪除誰的報名'); await t.has('已繳費，要先取消收款'); await t.shot('payfam-del'); await t.p.locator('.modal .row', { hasText: '周阿嬤' }).getByRole('button').click(); await t.dlg('刪除'); await t.has('已刪除 周阿嬤'); assert.equal(await regs(), n);
+  if (await t.p.getByRole('button', { name: /收款$/ }).count()) { await t.p.getByRole('button', { name: /收款$/ }).click(); await t.dlg('已收到'); }
+  await t.has('全部已繳費'); const sum = await t.db("db => db.報名.filter(r => r.場次ID === 'S116-BUYUN' && r.家庭ID === 'demo-f5').reduce((a, r) => a + r.應繳金額, 0)"); await t.has('NT$' + sum.toLocaleString('en-US')); await t.shot('payfam-paid');
+  await t.p.goBack(); await t.p.waitForTimeout(400); assert.equal(await t.p.locator('.hdr-title').innerText(), '116年進錢補運'); // 加報完返回一次就回到報名頁
+  await t.go('/session/S116-LAMP'); const solo = await t.db("db => db.報名.length"); await t.go('/enroll/S116-LAMP?member=' + M(61)); await t.btn('下一步'); await t.p.getByText('光明燈').click(); await t.btn('核對'); await t.btn('送出 1 人'); await t.has('未繳 1 人'); assert.equal(await t.p.getByRole('link', { name: '加報家人' }).count(), 0);
+  await t.btn('刪除報名'); await t.p.locator('.modal .row').getByRole('button').click(); await t.dlg('刪除'); await t.has('已刪除'); assert.equal(await t.db("db => db.報名.length"), solo); assert.equal(await t.p.locator('.hdr-title').innerText(), '116年祈福燈');
+});
+test('會員：儲存並新增下一位，帶入家庭和住址，不誤跳提醒', async t => {
+  await t.go('/member-new'); await fillNew(t, '連續甲', '60'); await t.btn('選擇家庭'); await t.btn('＋ 新增家庭'); await t.p.getByLabel('家庭名稱').fill('連續家（示範）'); await t.p.locator('.modal-foot button').click(); await t.p.waitForSelector('.modal', { state: 'detached' });
+  await t.p.locator('textarea').fill('虛構縣示範鎮連續路1號'); await t.shot('member-next'); await t.btn('儲存並新增下一位'); await t.has('已新增 連續甲');
+  for (const [n, y] of [['連續乙', '61'], ['連續丙', '62']]) { assert.equal(await t.p.getByLabel('姓名').inputValue(), ''); assert.equal(await t.p.locator('textarea').inputValue(), '虛構縣示範鎮連續路1號'); await t.has('連續家（示範）'); await fillNew(t, n, y); await t.btn('儲存並新增下一位'); await t.has('已新增 ' + n); }
+  assert.equal(await t.p.locator('.dialog').count(), 0); await t.p.waitForTimeout(1100); await t.btn('‹ 返回'); await t.p.waitForTimeout(300); assert.equal(await t.p.locator('.dialog').count(), 0);
+  assert.equal(await t.db("db => { const f = db.家庭.find(x => x.家庭名稱 === '連續家（示範）').家庭ID; return db.會員.filter(m => m.家庭ID === f && m.住址.includes('連續路')).length; }"), 3);
+  await t.go('/enroll/S116-LAMP'); await t.btn('＋ 新增會員'); await fillNew(t, '連續丁', '63'); await t.btn('儲存並新增下一位'); await t.has('已新增 連續丁'); await fillNew(t, '連續戊', '64'); await t.btn('儲存並加入報名'); await t.has('連續丁、連續戊'); await t.has('2 人');
 });
 test('收款帳號：附上登記的姓名，改名後跟著變，查不到只顯示帳號，離線也看得到', async (t, ctx) => {
   const id = await t.db("db => db.報名.find(r => r.繳費狀態 === '已繳費').報名ID"), by = () => t.p.locator('dt:text-is("收款帳號") + dd').innerText();

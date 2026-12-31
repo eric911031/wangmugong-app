@@ -8,7 +8,7 @@ import { sessionOf, familyName, upsert, drop, withPrices } from '../data.js';
 import { isBuyun, isDou, isPaid, money, regSummary, rocTime, editPrices, priceMap, priceChanged, amountOf, checkEntry, groupKey, PROGRESS } from '../rules.js';
 import { Header, Row, Contact, Pill, Pending, Modal, Field, Chips, Check, EntryForm, useAction, NeedOnline } from '../components.jsx';
 import { Gone, report } from './Members.jsx';
-import { collect, setProg } from './Pay.jsx';
+import { collect, setProg, removeReg, hourOf } from './Pay.jsx';
 
 export function RegDetail({ id }) {
   const { data, online } = useStore();
@@ -20,8 +20,7 @@ export function RegDetail({ id }) {
   const paid = isPaid(r), m = data.會員.get(r.個人ID), name = i => data.會員.get(i)?.姓名 || '（找不到）', lock = busy || !online || r._pending;
   const stale = m && !m._pending && ['姓名', '性別', '住址', '國曆生日', '農曆生日', ...(isBuyun(s) ? [] : ['聯絡電話', '誕辰'])].filter(k => (m[k] || '') !== (r[k] || ''));
   const del = () => run(async () => {
-    if (!await ask({ title: '刪除這筆報名？', body: <><b>{r.姓名}</b><span>{s.場次名稱}・{regSummary(s, r)}</span><b>{money(r.應繳金額)}</b></>, ok: '刪除', danger: true })) return;
-    await call('deleteRegistration', { 報名ID: id, 更新時間: r.更新時間 });
+    if (!await removeReg(s, r)) return;
     back('/session/' + encodeURIComponent(s.場次ID)); await drop('報名', id); toast(`已刪除 ${r.姓名} 的報名`, 'ok');
   });
   const refresh = () => run(async () => {
@@ -48,7 +47,7 @@ export function RegDetail({ id }) {
         {!paid && <button class="btn primary block" disabled={lock} onClick={() => run(() => collect(s, [r]))}>{busy ? '處理中…' : `收款 ${money(r.應繳金額)}`}</button>}
         {isBuyun(s) && <section class="card"><h2>工作進度</h2><div class="checks">{PROGRESS.map(p => <Check on={r[p]} onChange={() => setProg([r], p, !r[p])}><span class="grow">{p}</span>{r[p] ? '完成' : '未完成'}</Check>)}</div></section>}
         <section class="card"><h2>報名時的個人資料</h2>
-          <dl class="kv"><Row k="家庭">{familyName(data, r.家庭ID)}</Row><Row k="性別">{r.性別}</Row><Contact m={r} /><Row k="國曆">{r.國曆生日}</Row><Row k="農曆">{r.農曆生日}</Row><Row k="時辰">{r.誕辰}</Row></dl>
+          <dl class="kv"><Row k="家庭">{familyName(data, r.家庭ID)}</Row><Row k="性別">{r.性別}</Row><Contact m={r} /><Row k="國曆">{r.國曆生日}</Row><Row k="農曆">{r.農曆生日}</Row><Row k="時辰">{hourOf(data, r) || (isBuyun(s) ? '沒有填' : '')}</Row></dl>
           {stale?.length > 0 && !r._pending && <><p class="note warn">和目前的會員資料不同：{stale.join('、')}</p><button class="btn block" disabled={lock} onClick={refresh}>更新為目前會員資料</button></>}
           {m && <a class="btn block" href={`#/member/${r.個人ID}`}>看會員資料</a>}
         </section>

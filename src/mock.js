@@ -50,7 +50,7 @@ function seed() {
     k++;
     const s = d.場次.find(x => x.場次ID === sid), prices = R.priceMap(s);
     const e = { 項目: [], 斗簽: [], ...extra };
-    d.報名.push({ 報名ID: 'demo-r' + k, 場次ID: sid, 批次ID: 'demo-b' + (m.家庭ID || m.個人ID) + sid, ...snap(m), 報名時間: `${when} 10:${String(k % 60).padStart(2, '0')}:00`, ...e,
+    d.報名.push({ 報名ID: 'demo-r' + k, 場次ID: sid, 批次ID: 'demo-b' + (m.家庭ID || m.個人ID) + sid, ...snap(m, s), 報名時間: `${when} 10:${String(k % 60).padStart(2, '0')}:00`, ...e,
       應繳金額: R.amountOf(s.活動類型, e, prices), ...(R.isBuyun(s) ? { 基本費: prices[R.BASE], 金紙單價: prices[R.PAPER], 疏文封條: false, 衣服: false, 紙人草人: false, ...extra } : { 單價明細: R.usedPrices(s.活動類型, [e], prices) }),
       繳費狀態: paid ? '已繳費' : '未繳費', 收款時間: paid ? `${when} 11:${String(k % 60).padStart(2, '0')}:00` : '', 收款登記帳號: paid ? DEMO_EMAIL : '', 備註: '', 更新時間: T });
   };
@@ -64,7 +64,8 @@ function seed() {
   d.使用者 = [{ Email: DEMO_EMAIL, 姓名: '示範管理員', 角色: '管理員', 啟用: true, 憑證版本: 1, 備註: '' }, { Email: 'helper@example.com', 姓名: '示範助理', 角色: '管理員', 啟用: true, 憑證版本: 1, 備註: '' }];
   return d;
 }
-const snap = m => Object.fromEntries(['個人ID', '家庭ID', '姓名', '性別', '聯絡電話', '住址', '國曆生日', '農曆生日', '誕辰'].map(k => [k, m[k] || '']));
+// 和後端一樣：補運的報名不存電話和時辰
+const snap = (m, s) => Object.fromEntries(['個人ID', '家庭ID', '姓名', '性別', '住址', '國曆生日', '農曆生日', ...(R.isBuyun(s) ? [] : ['聯絡電話', '誕辰'])].map(k => [k, m[k] || '']));
 function load() {
   if (db) return db;
   try { db = JSON.parse(local.getItem(KEY)); } catch {}
@@ -175,7 +176,7 @@ const api = {
     const list = d.報名.map(r => {
       const e = R.isBuyun(s) ? { 斗府: r.斗府, 金紙份數: +r.金紙份數, 基本費: prices[R.BASE], 金紙單價: prices[R.PAPER], 疏文封條: false, 衣服: false, 紙人草人: false }
         : { 項目: r.項目, 斗簽: r.斗簽 || [], 單價明細: R.usedPrices(s.活動類型, [r], prices) };
-      return { 報名ID: r.報名ID, 場次ID: s.場次ID, 批次ID: d.批次ID, ...snap(db.會員.find(m => m.個人ID === r.個人ID)), ...e, 應繳金額: R.amountOf(s.活動類型, r, prices), 報名時間: R.stamp(), 繳費狀態: '未繳費', 收款時間: '', 收款登記帳號: '', 備註: r.備註 || '', 更新時間: now() };
+      return { 報名ID: r.報名ID, 場次ID: s.場次ID, 批次ID: d.批次ID, ...snap(db.會員.find(m => m.個人ID === r.個人ID), s), ...e, 應繳金額: R.amountOf(s.活動類型, r, prices), 報名時間: R.stamp(), 繳費狀態: '未繳費', 收款時間: '', 收款登記帳號: '', 備註: r.備註 || '', 更新時間: now() };
     });
     if (list.reduce((a, r) => a + r.應繳金額, 0) !== +d.預期合計) err('CONFLICT', '金額不符，請重新核對', { 目前單價: R.priceMap(s) });
     db.報名.push(...list); return { 報名: list };
@@ -196,7 +197,7 @@ const api = {
   },
   refreshRegistrant(d) {
     const r = find('報名', '報名ID', d.報名ID, '筆報名'); ver(r, d);
-    return Object.assign(r, snap(find('會員', '個人ID', r.個人ID, '位會員')), { 家庭ID: r.家庭ID, 更新時間: now() });
+    return Object.assign(r, snap(find('會員', '個人ID', r.個人ID, '位會員'), db.場次.find(s => s.場次ID === r.場次ID)), { 家庭ID: r.家庭ID, 更新時間: now() });
   },
   deleteRegistration(d) {
     const r = find('報名', '報名ID', d.報名ID, '筆報名'); ver(r, d);
