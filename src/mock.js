@@ -2,6 +2,7 @@
 import { ApiError } from './errors.js';
 import { local } from './ns.js';
 import * as R from './rules.js';
+import * as roster from './demo/roster.js';
 
 export const DEMO_EMAIL = 'demo@example.com';
 const KEY = 'mockdb', V = 1;
@@ -112,6 +113,7 @@ function checkRegs(s, list, prices) {
   return need;
 }
 
+const noHtml = ({ html, ...x }) => x;
 const api = {
   bootstrap: () => ({ 場次: db.場次, 宮址: { 名稱: '南寮王母宮', 地址: '', Google地圖: '' }, serverTime: R.stamp(Date.now() - 120e3) }),
   sync(d) {
@@ -238,16 +240,21 @@ const api = {
     db.場次 = db.場次.filter(x => x !== s); return { 場次ID: s.場次ID, 已刪除: true };
   },
   generateRoster(d) {
-    const s = find('場次', '場次ID', d.場次ID, '個場次'), regs = db.報名.filter(r => r.場次ID === s.場次ID), ok = regs.filter(r => R.isPaid(r) && r.收款時間);
-    const kinds = R.isBuyun(s) ? [['BUYUN', '進錢補運名單']] : R.items(s).map(i => [i.項目代碼, i.項目名稱]);
-    const 名冊 = kinds.filter(k => !d.種類代碼 || k[0] === d.種類代碼).map(([c, n]) => ({ 名冊ID: `${s.場次ID}:${c}`, 場次ID: s.場次ID, 種類代碼: c, 檔名: `${s.年度}${n}.pdf`, 人數: ok.filter(r => c === 'BUYUN' || r.項目.includes(c)).length, 產生時間: now() }));
+    const s = find('場次', '場次ID', d.場次ID, '個場次'), regs = db.報名.filter(r => r.場次ID === s.場次ID);
+    const names = Object.fromEntries(db.會員.map(m => [m.個人ID, m.姓名]));
+    // 排版和正式版相同。內容記下來，之後改報名不影響已產生的名冊
+    const 名冊 = (d.種類代碼 ? [d.種類代碼] : roster.kinds(s, regs)).map(c => {
+      const x = roster.build(s, c, regs, names);
+      return { 名冊ID: `${s.場次ID}:${c}`, 場次ID: s.場次ID, 種類代碼: c, 檔名: x.檔名, 人數: x.人數, 產生時間: now(), html: x.html };
+    });
     db.名冊 = [...db.名冊.filter(x => !名冊.some(y => y.名冊ID === x.名冊ID)), ...名冊];
-    return { 名冊, 略過: { 未繳費: regs.filter(r => !R.isPaid(r)).length, 缺收款時間: 0 } };
+    return { 名冊: 名冊.map(noHtml), 略過: roster.skipped(regs) };
   },
-  listRosters: d => db.名冊.filter(x => x.場次ID === d.場次ID),
-  downloadRoster(d) {
-    const r = find('名冊', '名冊ID', d.名冊ID, '份名冊');
-    return { 檔名: r.檔名, mime: 'application/pdf', base64: btoa('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>/Contents 4 0 R>>endobj\n4 0 obj<</Length 48>>stream\nBT /F 28 Tf 90 700 Td (DEMO ROSTER SAMPLE) Tj ET\nendstream endobj\ntrailer<</Root 1 0 R>>') };
+  listRosters: d => db.名冊.filter(x => x.場次ID === d.場次ID).map(noHtml),
+  async downloadRoster(d) {
+    let r = find('名冊', '名冊ID', d.名冊ID, '份名冊');
+    if (!r.html) { api.generateRoster(r); r = find('名冊', '名冊ID', d.名冊ID, '份名冊'); } // 舊的示範版沒有存內容
+    return { 檔名: r.檔名, mime: 'application/pdf', base64: await (await import('./demo/pdf.js')).htmlToPdf(r.html) };
   },
   'admin.list': () => db.使用者,
   'admin.save'(d, me) {
@@ -274,7 +281,7 @@ export async function handle(action, data, token) {
   if (!api[action]) err('BAD_REQUEST', '未知的動作：' + action);
   const before = JSON.stringify(db);
   let r;
-  try { r = clone(api[action](clone(data), me)); save(); }
+  try { r = clone(await api[action](clone(data), me)); save(); }
   catch (e) { db = JSON.parse(before); if (e.目前資料) e.目前資料 = clone(e.目前資料); throw e; }
   if (handle.lose === action) { handle.lose = ''; throw new ApiError('NETWORK', '（測試）回應遺失', true); }
   return r;
