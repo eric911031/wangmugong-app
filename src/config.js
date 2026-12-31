@@ -43,4 +43,4 @@ export const config = {
 // 目前連到哪個後端。快取、登入、待上傳都記著它，換後端時不會混用
 export const backendId = () => config.mock ? 'mock' : config.apiUrl;
 
-export const VERSION = '0.1.0';
+export { VERSION } from './changelog.js';

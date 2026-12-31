@@ -217,6 +217,10 @@ for (const [n, ios, want] of [['iPhone 主畫面', true, '打開來看'], ['Andr
   await t.p.reload(); await t.p.waitForSelector('.list'); await t.go('/rosters'); await t.btn('產生全部名冊'); await t.has('名冊已產生'); await t.p.getByRole('button', { name: '下載' }).first().click(); await t.has('列印、傳送或儲存');
   assert.equal(await t.p.locator('.modal a.btn').innerText(), want);
 });
+test('更新日誌：從「更多」打開，最上面是目前版本', async t => {
+  const v = require('../package.json').version; await t.go('/more'); await t.p.getByRole('link', { name: '更新日誌' }).click();
+  await t.has('目前版本'); assert.ok((await t.p.locator('section.card h2').first().innerText()).includes(v)); await t.btn('‹ 返回'); await t.has('加到手機主畫面'); await t.has('版本 ' + v + '（示範版）');
+});
 test('重新整理後待上傳與資料還在；示範資料不送正式後端', async (t, ctx) => {
   await ctx.setOffline(true); await t.go('/member-edit/' + M(63)); await t.p.getByRole('textbox', { name: '電話' }).fill('0900-666-666'); await t.btn('儲存', true); await t.pend(1);
   await t.p.evaluate(ns => localStorage.setItem(ns + ':cfg.apiUrl', 'https://script.google.com/macros/s/OTHER/exec'), NS);
@@ -263,7 +267,7 @@ test('連續儲存 25 次都不會誤跳「還沒送出」；沒存就返回仍�
 for (const w of [390, 320]) test(`${w}px 不破版、按鈕夠大、字夠大`, async t => {
   await t.p.setViewportSize({ width: w, height: 700 });
   const bad = [];
-  for (const h of ['/members', '/member/demo-m1', '/member-edit/demo-m2', '/member-new', '/family/demo-f3', '/reg', '/session/S116-BUYUN', '/enroll/S116-LAMP?family=demo-f15', '/pay', '/payfam/S116-BUYUN/f:demo-f5', '/r/demo-r5', '/r/demo-r2', '/more', '/rosters', '/sessions', '/session-edit/S116-DOU', '/session-edit/new', '/users', '/queue', '/help', '/settings']) {
+  for (const h of ['/members', '/member/demo-m1', '/member-edit/demo-m2', '/member-new', '/family/demo-f3', '/reg', '/session/S116-BUYUN', '/enroll/S116-LAMP?family=demo-f15', '/pay', '/payfam/S116-BUYUN/f:demo-f5', '/r/demo-r5', '/r/demo-r2', '/more', '/rosters', '/sessions', '/session-edit/S116-DOU', '/session-edit/new', '/users', '/queue', '/help', '/changelog', '/settings']) {
     await t.go(h); await t.p.waitForTimeout(250); await t.shot(`w${w}-${h.replace(/\W+/g, '_')}`);
     bad.push(...await t.p.evaluate(h => {
       const o = [], W = innerWidth; if (document.documentElement.scrollWidth > W) o.push(h + ' 橫向捲動');

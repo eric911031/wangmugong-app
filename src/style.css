@@ -95,3 +95,5 @@ details > summary { min-height: 52px; display: flex; align-items: center; font-w
 .toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--hdr) + var(--safe-t) + 10px); z-index: 60; box-shadow: 0 6px 24px rgba(0,0,0,.3); width: max-content; max-width: calc(100vw - 28px); background: #2b2a26; color: #fff; padding: 14px 20px; border-radius: 14px; font-weight: 600; } .toast.ok { background: var(--ok); } .toast.err { background: var(--bad); } .toast.warn { background: var(--warn); }
 .login { max-width: 420px; margin: 0 auto; padding: calc(48px + var(--safe-t)) 20px 32px; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; } .login img { border-radius: 22px; } .login h1 { font-size: 28px; } .gbtn { min-height: 48px; }
 .demo { background: var(--gold); color: #3a2c00; text-align: center; font-size: 16px; font-weight: 700; padding: 2px; }
+
+.log { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }

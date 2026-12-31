@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import { useStore, ask, toast } from '../store.js';
 import { go } from '../router.js';
 import { config, VERSION, STAGE, DEV_TOOLS, validApiUrl, validClientId } from '../config.js';
+import { LOG } from '../changelog.js';
 import { flush } from '../queue.js';
 import { sync } from '../data.js';
 import { logout, myPending } from '../session.js';
@@ -42,6 +43,7 @@ export function More() {
           <li><button class="row plain" disabled={loading || !online} onClick={() => sync({ full: true })}><b class="grow">{loading ? '更新中…' : '更新資料'}</b><small>{dataAt ? rocTime(stamp(dataAt)) : '還沒下載'}</small></button></li>
           <li><a class="row" target="_blank" rel="noopener noreferrer" href={mapLink}><b class="grow">宮址地圖</b></a></li>
           <li><a class="row" href="#/help"><b class="grow">加到手機主畫面</b></a></li>
+          <li><a class="row" href="#/changelog"><b class="grow">更新日誌</b><small>版本 {VERSION}</small></a></li>
         </ul>
         <section class="card"><p><b>{user.姓名 || user.Email}</b><br /><small>{user.Email}・{user.角色}</small></p><button class="btn danger block" disabled={busy} onClick={out}>{busy ? '處理中…' : '登出'}</button></section>
         {DEV_TOOLS && config.mock && <button class="btn block" onClick={reset}>重設示範資料</button>}
@@ -58,6 +60,17 @@ export function Help() {
       <main class="page">
         <section class="card"><h2>iPhone</h2><ol><li>用 Safari 打開這個網址。</li><li>按「分享」（方框加向上箭頭）。</li><li>按「加入主畫面」，再按「加入」。</li><li>以後從主畫面的「{app.shortName}」打開。</li></ol></section>
         <section class="card"><h2>Android</h2><ol><li>用 Chrome 打開這個網址。</li><li>按右上角「⋮」。</li><li>按「安裝應用程式」或「加到主畫面」。</li></ol></section>
+      </main>
+    </>
+  );
+}
+
+export function Changelog() {
+  return (
+    <>
+      <Header title="更新日誌" backTo="/more" />
+      <main class="page">
+        {LOG.map((x, i) => <section class="card" key={x.v}><h2>版本 {x.v}{i === 0 && <> <span class="pill done">目前版本</span></>}</h2><small>{x.d}</small><ul class="log">{x.t.map(t => <li>{t}</li>)}</ul></section>)}
       </main>
     </>
   );

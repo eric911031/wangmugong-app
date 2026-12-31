@@ -15,7 +15,7 @@ import { Reg, Session } from './pages/Reg.jsx';
 import { Enroll } from './pages/Enroll.jsx';
 import { RegDetail } from './pages/RegDetail.jsx';
 import { Pay, PayFamily } from './pages/Pay.jsx';
-import { More, Help, Settings } from './pages/More.jsx';
+import { More, Help, Changelog, Settings } from './pages/More.jsx';
 import { Sessions, SessionEdit } from './pages/Sessions.jsx';
 import { Rosters } from './pages/Rosters.jsx';
 import { Users } from './pages/Users.jsx';
@@ -93,10 +93,10 @@ export function App() {
   const [p0, a, b] = route.parts;
   const P = {
     members: Members, member: Member, family: Family, 'member-new': MemberForm, 'member-edit': MemberForm, reg: Reg, session: Session, enroll: Enroll, r: RegDetail,
-    pay: Pay, payfam: PayFamily, more: More, help: Help, settings: Settings, sessions: Sessions, 'session-edit': SessionEdit, rosters: Rosters, users: Users, queue: Queue
+    pay: Pay, payfam: PayFamily, more: More, help: Help, changelog: Changelog, settings: Settings, sessions: Sessions, 'session-edit': SessionEdit, rosters: Rosters, users: Users, queue: Queue
   }[p0];
   if (!P) { setTimeout(() => replace('/members')); return null; }
-  const free = ['more', 'help', 'settings', 'queue'].includes(p0);
+  const free = ['more', 'help', 'changelog', 'settings', 'queue'].includes(p0);
   return (
     <div class="app">
       {data || free ? <P key={route.path} id={a} sub={b} query={route.query} />

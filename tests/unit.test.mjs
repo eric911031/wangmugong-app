@@ -1,7 +1,9 @@
 // 純規則與假後端測試：npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as R from '../src/rules.js';
+import { LOG, VERSION } from '../src/changelog.js';
 
 const mem = new Map();
 globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) };
@@ -99,4 +101,11 @@ test('電話連結：分機、兩支號碼、不是電話', () => {
   assert.equal(R.telUrl('(03) 000-0000#12'), 'tel:030000000,12');
   assert.equal(R.telUrl('0900-000-055、0900-000-056'), 'tel:0900000055');
   assert.equal(R.telUrl('同上'), '');
+});
+
+test('版本：日誌最上面一筆＝package.json，由新到舊，日誌沒有帳號或網址', () => {
+  const n = v => v.split('.').reduce((a, x) => a * 1000 + +x, 0);
+  for (const f of ['package.json', 'package-lock.json']) assert.equal(JSON.parse(readFileSync(new URL('../' + f, import.meta.url))).version, VERSION, f);
+  LOG.forEach((x, i) => { assert.match(x.v, /^\d+\.\d+\.\d+$/); assert.match(x.d, /^1\d\d\/\d\d\/\d\d$/); assert.ok(x.t.length); if (i) assert.ok(n(LOG[i - 1].v) > n(x.v) && LOG[i - 1].d >= x.d, x.v); });
+  assert.doesNotMatch(JSON.stringify(LOG), /@|https?:|AKfyc/);
 });
