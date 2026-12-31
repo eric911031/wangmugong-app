@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'preact/hooks';
 import { useStore, toast } from '../store.js';
-import { replace, back, useGuard } from '../router.js';
+import { go, replace, back, useGuard } from '../router.js';
 import { send, remove } from '../queue.js';
 import { sessionOf, regsOf, membersOf, familyName, upsert, sync, withPrices } from '../data.js';
 import { isBuyun, isDou, isOpen, priceMap, amountOf, usedPrices, checkEntry, regSummary, money, uuid, groupKey, MAX_BATCH } from '../rules.js';
 import { Header, Search, Empty, EntryForm, MoneyTable, Check, Field, Pending, useAction } from '../components.jsx';
 import { grouped, Gone, report } from './Members.jsx';
+import { Form } from './MemberForm.jsx';
 
 const fresh = s => isBuyun(s) ? { 斗府: '', 金紙份數: 0 } : { 項目: [], 斗簽: [] };
 
@@ -23,10 +24,12 @@ export function Enroll({ id, query }) {
     return s ? ids.filter(i => data.會員.has(i) && !taken.has(i)).slice(0, MAX_BATCH).map(i => ({ 個人ID: i, 報名ID: uuid(), 備註: '', ...fresh(s) })) : [];
   });
   const [batch] = useState(uuid);
+  const [pre, setPre] = useState({}); // 新增會員時先帶入的家庭、姓名或電話
+  const [added, setAdded] = useState([]); // 這次順便新增的會員
   const [notice, setNotice] = useState('');
   const [bad, setBad] = useState('');
   const [busy, run] = useAction();
-  const dirty = step > 1 || sel.some(e => e.項目?.length || e.斗府 || e.金紙份數 > 0 || e.備註) || (!query.member && !query.family && sel.length > 0);
+  const dirty = step > 1 || sel.some(e => e.項目?.length || e.斗府 || e.金紙份數 > 0 || e.備註) || (!query.member && !query.family && sel.length > 0) || added.some(i => sel.some(e => e.個人ID === i));
   useGuard(dirty && !busy, '這次的報名還沒送出，離開後不會建立任何報名。');
   if (!s) return <Gone title="報名" />;
   if (!isOpen(s)) return <><Header title={s.場次名稱} backTo="/reg" /><main class="page"><Empty>這個場次目前沒有開放報名。</Empty></main></>;
@@ -37,6 +40,17 @@ export function Enroll({ id, query }) {
     if (!has(i) && sel.length >= MAX_BATCH) return toast(`一次最多 ${MAX_BATCH} 人`, 'warn');
     setSel(has(i) ? sel.filter(e => e.個人ID !== i) : [...sel, { 個人ID: i, 報名ID: uuid(), 備註: '', ...fresh(s) }]);
   };
+  // 新增會員放在網址上（?new=1），手機的返回鍵才會回到選人，已經選好的不會不見
+  const here = `/enroll/${encodeURIComponent(id)}`, qs = p => { const x = new URLSearchParams(p).toString(); return here + (x && '?' + x); };
+  const { new: adding, ...keep } = query;
+  const add = p => { setPre(p); go(qs({ ...keep, new: 1 })); };
+  const onAdded = i => {
+    setAdded([...added, i]);
+    if (sel.length < MAX_BATCH) setSel([...sel, { 個人ID: i, 報名ID: uuid(), 備註: '', ...fresh(s) }]);
+    else toast(`會員已新增。一次最多報名 ${MAX_BATCH} 人，這位請下一次再報名`, 'warn', 5000);
+    setQ(''); back(qs(keep), true);
+  };
+  if (adding) return <Form old={null} family={pre.家庭ID || ''} name={pre.姓名} phone={pre.電話} onDone={onAdded} />;
   const upd = (i, e) => { setSel(sel.map(x => x.個人ID === i ? e : x)); setBad(''); };
   const to = n => { setStep(n); setBad(''); scrollTo(0, 0); };
   function review() {
@@ -68,6 +82,9 @@ export function Enroll({ id, query }) {
     replace(keys.length === 1 ? `/payfam/${encodeURIComponent(id)}/${encodeURIComponent(keys[0])}` : `/session/${encodeURIComponent(id)}`);
   });
   const groups = other ? grouped(data, q.trim()) : fam ? [{ f: data.家庭.get(fam), l: membersOf(data, fam) }] : [{ f: null, l: [data.會員.get(query.member)].filter(Boolean) }];
+  // 找不到時，把輸入的姓名或電話帶進新增會員
+  const find = groups.length || !q.trim() ? {} : /^[\d\s()+#-]+$/.test(q.trim()) ? { 電話: q.trim() } : { 姓名: q.trim() };
+  const lastFam = data.會員.get(added.at(-1))?.家庭ID;
   const extra = other ? [] : sel.filter(e => !groups[0].l.some(m => m.個人ID === e.個人ID));
   return (
     <>
@@ -77,12 +94,14 @@ export function Enroll({ id, query }) {
         {notice && <p class="note alert" role="alert">{notice}</p>}
         {step === 1 && <>
           {other && <Search value={q} onChange={setQ} placeholder="找姓名、電話或家庭" />}
+          <button class="btn block" onClick={() => add(other ? find : { 家庭ID: fam })}>{other ? '＋ 新增會員' : fam ? '＋ 新增這一家的人' : '＋ 新增會員'}</button>
+          {other && lastFam && <button class="btn block" onClick={() => add({ 家庭ID: lastFam })}>＋ 再新增「{familyName(data, lastFam)}」的人</button>}
           {other && sel.length > 0 && <p class="note">已選：{sel.map(e => name(e.個人ID)).join('、')}</p>}
           {groups.map(g => g.l.length > 0 && <ul class="list" key={g.f?.家庭ID || 'none'}>
             <li><div class="row head plain"><b>{g.f?.家庭名稱 || '未分家庭'}</b></div></li>
             {g.l.map(m => <li key={m.個人ID}><Check on={has(m.個人ID)} disabled={taken.has(m.個人ID)} onChange={() => toggle(m.個人ID)}><span class="grow"><b>{m.姓名}</b>{m.聯絡電話 && <small>{m.聯絡電話}</small>}</span>{taken.has(m.個人ID) ? <span class="pill">已報名</span> : <Pending x={m} />}</Check></li>)}
           </ul>)}
-          {other && !groups.length && <Empty>找不到。請先到「會員」新增。</Empty>}
+          {other && !groups.length && <Empty>找不到。如果還不是會員，請按「＋ 新增會員」。</Empty>}
           {extra.length > 0 && <p class="note">另外選了：{extra.map(e => name(e.個人ID)).join('、')}</p>}
           {!other && <button class="btn block" onClick={() => setOther(true)}>加入其他人</button>}
           <div class="bar"><span class="sum">{sel.length} 人</span><button class="btn primary" disabled={!sel.length} onClick={() => { setNotice(''); to(2); }}>下一步</button></div>

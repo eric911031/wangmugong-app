@@ -18,13 +18,14 @@ export function MemberForm({ id, query }) {
   if (id && !old) return <Gone title="會員" />;
   return <Form old={old} family={query.family || ''} />;
 }
-function Form({ old, family }) {
+// onDone：在報名流程裡新增。存好後交回會員，不離開報名
+export function Form({ old, family, name = '', phone = '', onDone }) {
   const { data } = useStore();
   const [newId] = useState(() => old?.個人ID || uuid());
   const [ver] = useState(old?.更新時間);
   const [init] = useState(() => {
     const addr = family ? [...new Set(membersOf(data, family).map(m => m.住址).filter(Boolean))] : [];
-    return { 家庭ID: old?.家庭ID ?? family, 姓名: old?.姓名 || '', 性別: old?.性別 || '', 聯絡電話: old?.聯絡電話 || '', 住址: old?.住址 || (!old && addr.length === 1 ? addr[0] : ''), 誕辰: old?.誕辰 || '',
+    return { 家庭ID: old?.家庭ID ?? family, 姓名: old?.姓名 || name, 性別: old?.性別 || '', 聯絡電話: old?.聯絡電話 || phone, 住址: old?.住址 || (!old && addr.length === 1 ? addr[0] : ''), 誕辰: old?.誕辰 || '',
       s: { ...blank, ...parseSolar(old?.國曆生日) }, l: { ...blank, ...parseLunar(old?.農曆生日) } };
   });
   const [f, setF] = useState(init);
@@ -32,7 +33,7 @@ function Form({ old, family }) {
   const [pick, setPick] = useState(false);
   const [busy, run] = useAction();
   const set = p => { setF(o => ({ ...o, ...p })); setErr({}); };
-  useGuard(!busy && JSON.stringify(f) !== JSON.stringify(init), '這位會員的資料還沒儲存，離開後不會保留。');
+  useGuard(!busy && JSON.stringify(f) !== JSON.stringify(init), '這位會員的資料還沒儲存，離開後不會保留。', true);
   const kin = f.家庭ID ? membersOf(data, f.家庭ID).filter(m => m.個人ID !== newId) : [];
   const sug = k => [...new Set(kin.map(m => m[k]).filter(Boolean))].filter(v => v !== f[k]).slice(0, 3);
   const same = useMemo(() => { const n = f.姓名.trim(); return n ? [...data.會員.values()].filter(m => m.個人ID !== newId && m.姓名 === n) : []; }, [f.姓名, data]);
@@ -64,8 +65,8 @@ function Form({ old, family }) {
       await remove(r.item.id);
       return toast(r.error, 'err', 6000);
     }
-    report(r);
-    if (old) back('/member/' + newId, true); else replace('/member/' + newId);
+    report(r, onDone ? `已新增 ${d.姓名}，接著報名` : undefined);
+    if (onDone) onDone(newId); else if (old) back('/member/' + newId, true); else replace('/member/' + newId);
   });
   const D = (k, lunar) => {
     const o = f[k], up = p => set({ [k]: { ...o, ...p } });
@@ -89,8 +90,9 @@ function Form({ old, family }) {
   };
   return (
     <>
-      <Header title={old ? '修改會員' : '新增會員'} backTo="/members" />
+      <Header title={old ? '修改會員' : '新增會員'} backTo={onDone ? location.hash.slice(1).split('?')[0] : '/members'} />
       <main class="page">
+        {onDone && <p class="note">存好後會回到報名，並選好這個人。</p>}
         <div class="fld"><span class="lbl">家庭</span><button class="btn block" onClick={() => setPick(true)}>{familyName(data, f.家庭ID) || '選擇家庭（可不選）'}</button></div>
         <Field label="姓名" need err={err.姓名}><input value={f.姓名} autocomplete="off" onInput={e => set({ 姓名: e.target.value })} /></Field>
         {!old && same.length > 0 && <div class="note warn">已經有同名的人，請核對：<SameList l={same} data={data} /></div>}
@@ -103,7 +105,7 @@ function Form({ old, family }) {
         <p class="note">生日填國曆或農曆其中一種就好，另一種會自動換算。</p>
         {D('s')}
         {D('l', true)}
-        <button class="btn primary block" disabled={busy} onClick={save}>{busy ? '儲存中…' : '儲存'}</button>
+        <button class="btn primary block" disabled={busy} onClick={save}>{busy ? '儲存中…' : onDone ? '儲存並加入報名' : '儲存'}</button>
       </main>
       {pick && <FamilyPicker value={f.家庭ID} onClose={() => setPick(false)} onPick={v => { set({ 家庭ID: v }); setPick(false); }} />}
     </>
