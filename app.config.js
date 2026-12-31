@@ -5,5 +5,5 @@ export default {
   name: '王母宮活動報名',
   shortName: '王母宮報名',
   description: '廟方人員用的信眾登記、活動報名與收款',
-  themeColor: '#1f5a50'
+  themeColor: '#781418'
 };

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { local, sess } from './ns.js';
+import { config, DEV_TOOLS, STAGE } from './config.js';
 import { useStore, getState, toast } from './store.js';
 import { back, go } from './router.js';
 import { cls, money, isPaid, mapUrl, telUrl, isDou, isBuyun, activeItems, items, DOUFU, amountOf, byName } from './rules.js';
@@ -14,13 +15,15 @@ export function Toast() {
 export function Spinner({ label = '載入中…' }) { return <div class="spinner"><span class="spin" />{label}</div>; }
 export function Empty({ children }) { return <div class="empty">{children}</div>; }
 
+// 標題下方標示目前是哪一版，避免誤認成正式版
+const stageName = () => DEV_TOOLS && config.mock ? '示範版' : STAGE;
 export function Header({ title, backTo, onBack, right }) {
   const { pending, online, syncing } = useStore();
   return (
     <>
       <header class="hdr">
         {onBack || backTo ? <button class="hdr-btn" onClick={onBack || (() => back(backTo))}>‹ 返回</button> : <span class="hdr-side" />}
-        <h1 class="hdr-title">{title}</h1>
+        <div class="hdr-mid"><h1 class="hdr-title">{title}</h1>{stageName() && <small class="stage">{stageName()}</small>}</div>
         <div class="hdr-side end">
           {(pending > 0 || !online) ? <button class={cls('sync', !online && 'off')} onClick={() => go('/queue')}>{!online ? '離線' : syncing ? '上傳中' : '待上傳'}{pending > 0 ? ` ${pending}` : ''}</button> : right}
         </div>
