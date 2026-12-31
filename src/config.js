@@ -12,9 +12,9 @@ export const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_ALLOW_MOCK 
 // Google 登入用戶端 ID（公開值，不是密碼）
 const DEFAULT_CLIENT_ID = '291898913003-mvmiui572mv6j3oqgtmu584p9eobtddr.apps.googleusercontent.com';
 // 後端 Web App 網址（也可用 repo 變數 VITE_API_URL 覆蓋）
-const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbwIr66_WXjm7Xh4v0Mj0eJ2dw09i9x-KGfQHBPuU_rrwRnjVDrO2141AsJx0oNMrkzlng/exec'; // 測試版後端，要登入才讀得到資料
-// 目前連的是測試用後端：登入頁和「更多」會標示。換成正式後端時清空
-export const STAGE = '測試版';
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbymZWgHaTVDb0nBEmQZ2iMR0Xr_j3nTSbJI71uixCfW5g6d563gyfGgce5tUzWfpUc/exec'; // 正式版後端，要登入才讀得到資料
+// 連測試用後端時填「測試版」，登入頁、每頁標題和「更多」會標示；正式版留空
+export const STAGE = '';
 
 const API_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/(exec|dev)$/;
 const CLIENT_RE = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/;

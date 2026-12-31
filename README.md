@@ -16,6 +16,6 @@ npm run test:e2e     # 瀏覽器測試，需要先建置並開好預覽，見 te
 ## 部署
 
 推到 `main` 會先測試再發布到 GitHub Pages：根目錄是連後端的版本（要登入），`demo/` 是示範版。
-後端網址、用戶端 ID（都是公開值）和「測試版」標示在 `src/config.js`。 版本號和 App 裡的更新日誌在 `src/changelog.js`，每次發布都要在最上面加一筆，並把 `package.json`、`package-lock.json` 的 version 改成一樣。
+後端網址、用戶端 ID（都是公開值）和「測試版」標示在 `src/config.js`。版本號和 App 裡的更新日誌在 `src/changelog.js`，每次發布都要在最上面加一筆，並把 `package.json`、`package-lock.json` 的 version 改成一樣。
 
 請勿把用戶端密鑰、信眾資料或後端金鑰放進這個專案。
