@@ -72,7 +72,7 @@ export function TabBar({ p0 }) {
   );
 }
 
-function useNoScroll() {
+export function useNoScroll() {
   useEffect(() => { document.body.classList.add('noscroll'); return () => document.body.classList.remove('noscroll'); }, []);
 }
 export function Modal({ title, onClose, children, foot }) {

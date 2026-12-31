@@ -76,6 +76,7 @@ export default defineConfig({
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,png,svg}'],
+        globIgnores: ['**/pdf*'], // PDF.js 很大，第一次預覽名冊時才下載
         navigateFallback: 'index.html',
         // 後端 API 與 Google 登入一律走網路，不快取
         navigateFallbackDenylist: [/^\/__/, /\/demo(\/|$)/]

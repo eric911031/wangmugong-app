@@ -226,6 +226,24 @@ for (const [n, ios, want] of [['iPhone 主畫面', true, '打開來看'], ['Andr
   await t.p.reload(); await t.p.waitForSelector('.list'); await t.go('/rosters'); await t.btn('產生全部名冊'); await t.has('名冊已產生'); await t.p.getByRole('button', { name: '下載' }).first().click(); await t.has('列印、傳送或儲存');
   assert.equal(await t.p.locator('.modal a.btn').innerText(), want);
 });
+test('名冊預覽：三種名冊、翻頁、放大、返回鍵關閉、存檔', async (t, ctx) => {
+  const ink = () => t.p.evaluate(() => { const c = document.querySelector('.pv-page canvas'); if (!c?.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 140) n++; return n / (d.length / 4); });
+  const outside = []; t.p.on('request', r => { if (!/^(http:\/\/localhost:4173|blob:|data:)/.test(r.url())) outside.push(r.url()); });
+  for (const [sid, name, n] of [['S116-LAMP', '光明燈', 5], ['S116-DOU', '王母平安斗', 2], ['S116-BUYUN', '名單', 1]]) {
+    await t.go('/rosters'); await t.p.getByLabel('場次').selectOption(sid); await t.btn(n > 1 ? '產生全部名冊' : '產生名冊'); await t.p.getByRole('button', { name: '預覽' }).nth(n - 1).waitFor();
+    const want = await t.p.locator('section.card p').first().innerText();
+    await t.p.getByRole('button', { name: '預覽' }).first().click(); await t.has('第 1／1 頁', 15000); await t.has(name);
+    await t.p.waitForSelector('.pv-page canvas'); assert.ok(await ink() > .01, sid + ' 預覽是空白'); await t.shot('pv-' + sid);
+    const rows = await t.db(`db => db.名冊.find(x => x.場次ID === '${sid}').html`), paid = await t.db(`db => db.報名.filter(r => r.場次ID === '${sid}' && r.繳費狀態 === '已繳費' && (${n === 1} || r.項目.includes(db.場次.find(s => s.場次ID === '${sid}').項目[0].項目代碼))).map(r => r.姓名)`);
+    assert.equal(parseInt(want), paid.length); assert.ok(paid.length && paid.every(x => rows.includes(x)), sid + ' 名單不符');
+    const w = await t.p.locator('.pv-page').first().evaluate(e => e.offsetWidth); await t.btn('放大', true); await t.p.waitForTimeout(500); assert.ok(await t.p.locator('.pv-page').first().evaluate(e => e.offsetWidth) > w * 1.4); assert.ok(await ink() > .01); if (n === 5) await t.shot('pv-zoom');
+    const [d] = await Promise.all([t.p.waitForEvent('download'), t.p.getByRole('link', { name: '存檔' }).click()]); assert.match(d.suggestedFilename(), /^116年.*\.pdf$/); if (OUT) await d.saveAs(path.join(OUT, sid + '.pdf'));
+    await t.p.goBack(); await t.p.waitForSelector('.pv', { state: 'detached' }); await t.has('只列已繳費的人');
+  }
+  assert.deepEqual(outside, []);
+  await t.p.getByRole('button', { name: '預覽' }).first().click(); await t.has('第 1／1 頁'); await t.p.reload(); await t.has('第 1／1 頁', 15000); await t.btn('‹ 返回'); await t.p.waitForSelector('.pv', { state: 'detached' }); // 重新整理後還在
+  await ctx.route('**/pdf.worker*', r => r.abort()); await t.p.reload(); await t.p.getByRole('button', { name: '預覽' }).first().click(); await t.has('無法在這裡預覽', 15000); await t.p.getByRole('link', { name: '存檔' }).waitFor();
+});
 test('更新日誌：從「更多」打開，最上面是目前版本', async t => {
   const v = require('../package.json').version; await t.go('/more'); await t.p.getByRole('link', { name: '更新日誌' }).click();
   await t.has('目前版本'); assert.ok((await t.p.locator('section.card h2').first().innerText()).includes(v)); await t.btn('‹ 返回'); await t.has('加到手機主畫面'); await t.has('版本 ' + v + '（示範版）');
