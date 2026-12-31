@@ -32,7 +32,7 @@ export function Session({ id }) {
   const q = v.q.trim(), l = regs.filter(r => (!v.p || r.繳費狀態 === v.p) && (!q || r.姓名.includes(q) || familyName(data, r.家庭ID).includes(q)));
   const un = regs.filter(r => !isPaid(r));
   // 名冊頁會記得上次看的場次：先換成這一場再過去
-  const roster = <a class="btn block" href="#/rosters" onClick={() => { try { sess.setItem('rosters', JSON.stringify(s.場次ID)); } catch {} }}>名冊</a>;
+  const roster = <a class="btn block" href="#/rosters" onClick={() => { try { sess.setItem('rosters', JSON.stringify(s.場次ID)); } catch {} }}>生成名冊</a>;
   return (
     <>
       <Header title={s.場次名稱} backTo="/reg" />

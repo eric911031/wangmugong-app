@@ -257,7 +257,7 @@ test('收款帳號：附上登記的姓名，改名後跟著變，查不到只�
 });
 test('報名頁的名冊按鈕：直接帶到該場次，返回回到原頁；已結束的場次也有', async t => {
   for (const [sid, name] of [['S116-BUYUN', '116年進錢補運'], ['S116-DOU', '116年祈福燈斗'], ['DEMO-115', '115年祈福燈']]) {
-    await t.go('/session/' + sid); await t.p.getByRole('link', { name: '名冊', exact: true }).click(); await t.has('只列已繳費的人');
+    await t.go('/session/' + sid); await t.p.getByRole('link', { name: '生成名冊', exact: true }).click(); await t.has('只列已繳費的人');
     assert.equal(await t.p.getByLabel('場次').inputValue(), sid); await t.btn('‹ 返回'); await t.p.getByPlaceholder('找姓名或家庭').waitFor(); assert.equal(await t.p.locator('.hdr-title').innerText(), name); if (sid !== 'S116-DOU') await t.shot('reg-' + sid);
   }
 });
