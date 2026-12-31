@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { useStore, ask, toast } from '../store.js';
 import { back, useGuard } from '../router.js';
 import { call } from '../api.js';
+import { useName } from '../names.js';
 import { send, remove } from '../queue.js';
 import { sessionOf, familyName, upsert, drop, withPrices } from '../data.js';
 import { isBuyun, isDou, isPaid, money, regSummary, rocTime, editPrices, priceMap, priceChanged, amountOf, checkEntry, groupKey, PROGRESS } from '../rules.js';
@@ -14,6 +15,7 @@ export function RegDetail({ id }) {
   const [mode, setMode] = useState('');
   const [busy, run] = useAction();
   const r = data.報名.get(id), s = r && sessionOf(data, r.場次ID);
+  const by = useName(r?.收款登記帳號);
   if (!s) return <Gone title="報名" />;
   const paid = isPaid(r), m = data.會員.get(r.個人ID), name = i => data.會員.get(i)?.姓名 || '（找不到）', lock = busy || !online || r._pending;
   const stale = m && !m._pending && ['姓名', '性別', '住址', '國曆生日', '農曆生日', ...(isBuyun(s) ? [] : ['聯絡電話', '誕辰'])].filter(k => (m[k] || '') !== (r[k] || ''));
@@ -32,12 +34,12 @@ export function RegDetail({ id }) {
       <main class="page">
         <section class="card">
           <div class="sec" style="margin:0"><span class="big">{money(r.應繳金額)}</span><span><Pending x={r} /> <Pill r={r} /></span></div>
-          <dl class="kv">
+          <dl class="kv wide">
             <Row k="場次">{s.場次名稱}</Row>
             {isBuyun(s) ? <><Row k="斗府">{r.斗府}</Row><Row k="金紙">{`${r.金紙份數} 份 × ${money(r.金紙單價)}`}</Row><Row k="基本費">{money(r.基本費)}</Row></> : <Row k="項目">{regSummary(s, r)}</Row>}
             {isDou(s) && <Row k="斗簽">{r.斗簽?.length ? r.斗簽.map(name).join('、') : '無'}</Row>}
             <Row k="備註">{r.備註}</Row><Row k="報名">{rocTime(r.報名時間)}</Row>
-            {paid && <><Row k="收款">{rocTime(r.收款時間) || '日期未記錄'}</Row><Row k="經手">{r.收款登記帳號}</Row></>}
+            {paid && <><Row k="收款">{rocTime(r.收款時間) || '日期未記錄'}</Row><Row k="收款帳號">{r.收款登記帳號 && <>{r.收款登記帳號}{by && <span class="nb">（{by}）</span>}</>}</Row></>}
           </dl>
           <button class="btn block" disabled={busy} onClick={() => setMode('edit')}>{paid ? (isBuyun(s) ? '修改斗府、備註' : '修改備註') : '修改報名'}</button>
         </section>

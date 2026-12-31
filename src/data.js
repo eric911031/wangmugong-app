@@ -25,7 +25,7 @@ export async function loadCache() {
   await rebuild();
   return true;
 }
-export function dropMemory() { base = null; setState({ data: null, dataAt: 0, loadErr: '' }); }
+export function dropMemory() { base = null; setState({ data: null, dataAt: 0, loadErr: '', names: null, namesAt: 0 }); }
 
 // ---- 疊上待上傳 ----
 export function overlay(b, queue, user) {

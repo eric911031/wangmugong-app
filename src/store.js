@@ -4,6 +4,8 @@ import { useEffect, useState } from 'preact/hooks';
 const state = {
   user: null,          // me 的回傳
   data: null,          // 目前資料（已疊上待上傳），見 data.js
+  names: null,         // 帳號對應的姓名，見 names.js
+  namesAt: 0,
   dataAt: 0,           // 上次向後端更新的時間
   loading: false,      // 正在向後端更新資料
   loadErr: '',

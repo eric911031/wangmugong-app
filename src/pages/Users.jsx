@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useStore, ask, toast } from '../store.js';
 import { call, errText } from '../api.js';
+import { keepNames } from '../names.js';
 import { Header, Spinner, Modal, Field, NeedOnline, useAction } from '../components.jsx';
 
 const on = u => u.啟用 === true || /^(true|是)$/i.test(String(u.啟用));
@@ -10,7 +11,7 @@ export function Users() {
   const [err, setErr] = useState('');
   const [edit, setEdit] = useState(null);
   const [busy, run] = useAction();
-  const load = () => call('admin.list', { 分頁: '使用者' }).then(x => { setL(x); setErr(''); }, e => setErr(errText(e)));
+  const load = () => call('admin.list', { 分頁: '使用者' }).then(x => { setL(x); keepNames(x); setErr(''); }, e => setErr(errText(e)));
   useEffect(() => { if (online) load(); }, [online]);
   const me = u => u.Email.toLowerCase() === user.Email.toLowerCase();
   const toggle = u => run(async () => {

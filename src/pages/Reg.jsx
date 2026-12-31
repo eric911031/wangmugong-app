@@ -1,5 +1,6 @@
 import { useMemo } from 'preact/hooks';
 import { useStore } from '../store.js';
+import { sess } from '../ns.js';
 import { sortSessions, regsOf, sessionOf, familyName } from '../data.js';
 import { isOpen, isPaid, money, regSummary, byName } from '../rules.js';
 import { Header, Search, Chips, Empty, Pill, Pending, useSess } from '../components.jsx';
@@ -30,11 +31,14 @@ export function Session({ id }) {
   if (!s) return <Gone title="場次" />;
   const q = v.q.trim(), l = regs.filter(r => (!v.p || r.繳費狀態 === v.p) && (!q || r.姓名.includes(q) || familyName(data, r.家庭ID).includes(q)));
   const un = regs.filter(r => !isPaid(r));
+  // 名冊頁會記得上次看的場次：先換成這一場再過去
+  const roster = <a class="btn block" href="#/rosters" onClick={() => { try { sess.setItem('rosters', JSON.stringify(s.場次ID)); } catch {} }}>名冊</a>;
   return (
     <>
       <Header title={s.場次名稱} backTo="/reg" />
       <main class="page">
-        {isOpen(s) ? <a class="btn primary block" href={`#/enroll/${encodeURIComponent(id)}`}>＋ 新增報名</a> : <p class="note warn">這個場次{s.狀態 === '準備中' ? '還在準備中' : '已結束'}，不能新增報名。</p>}
+        {isOpen(s) ? <div class="pair"><a class="btn primary" href={`#/enroll/${encodeURIComponent(id)}`}>＋ 新增報名</a>{roster}</div> : roster}
+        {!isOpen(s) && <p class="note warn">這個場次{s.狀態 === '準備中' ? '還在準備中' : '已結束'}，不能新增報名。</p>}
         <Search value={v.q} onChange={q => setV({ ...v, q })} placeholder="找姓名或家庭" />
         <Chips label="繳費狀態" options={[['', `全部 ${regs.length}`], ['未繳費', `未繳 ${un.length}`], ['已繳費', `已繳 ${regs.length - un.length}`]]} value={v.p} onChange={p => setV({ ...v, p })} />
         {l.length ? <ul class="list">{l.map(r => <li key={r.報名ID}><a class="row" href={`#/r/${r.報名ID}`}><span class="grow"><b>{r.姓名}</b><small>{regSummary(s, r)}</small></span><span class="end"><b>{money(r.應繳金額)}</b><span><Pending x={r} /> <Pill r={r} /></span></span></a></li>)}</ul>

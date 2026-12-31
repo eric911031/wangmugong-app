@@ -245,6 +245,22 @@ test('名冊預覽：三種名冊、翻頁、放大、返回鍵關閉、存檔',
   await t.p.getByRole('button', { name: '預覽' }).first().click(); await t.has('第 1／1 頁'); await t.p.reload(); await t.has('第 1／1 頁', 15000); await t.btn('‹ 返回'); await t.p.waitForSelector('.pv', { state: 'detached' }); // 重新整理後還在
   await ctx.route('**/pdf.worker*', r => r.abort()); await t.p.reload(); await t.p.getByRole('button', { name: '預覽' }).first().click(); await t.has('無法在這裡預覽', 15000); await t.p.getByRole('link', { name: '存檔' }).waitFor();
 });
+test('收款帳號：附上登記的姓名，改名後跟著變，查不到只顯示帳號，離線也看得到', async (t, ctx) => {
+  const id = await t.db("db => db.報名.find(r => r.繳費狀態 === '已繳費').報名ID"), by = () => t.p.locator('dt:text-is("收款帳號") + dd').innerText();
+  await t.go('/r/' + id); await t.has('（示範管理員）'); assert.equal((await by()).replace(/\s/g, ''), 'demo@example.com（示範管理員）'); assert.ok(!(await t.txt()).includes('經手')); await t.shot('payer');
+  await t.go('/users'); await t.p.getByRole('button', { name: '改姓名' }).first().click(); await t.p.getByLabel('姓名').last().fill('示範改名'); await t.p.locator('.modal-foot button').click(); await t.has('示範改名');
+  await t.go('/r/' + id); await t.has('（示範改名）'); assert.equal((await by()).replace(/\s/g, ''), 'demo@example.com（示範改名）');
+  await t.p.evaluate(() => navigator.serviceWorker.ready); await t.p.waitForTimeout(800); await ctx.setOffline(true); await t.p.reload(); await t.has('（示範改名）'); assert.equal((await by()).replace(/\s/g, ''), 'demo@example.com（示範改名）'); await ctx.setOffline(false);
+  await t.go('/more'); await t.btn('更新資料'); await t.p.waitForFunction(() => window.__mock);
+  await t.p.evaluate(id => { const r = window.__mock.db.報名.find(x => x.報名ID === id); r.收款登記帳號 = 'gone@example.com'; r.更新時間 = '2030-01-01 00:00:00'; return window.__mock.call('admin.list', {}); }, id);
+  await t.go('/more'); await t.btn('更新資料'); await t.p.waitForTimeout(1000); await t.go('/r/' + id); await t.has('gone@example.com'); assert.equal(await by(), 'gone@example.com');
+});
+test('報名頁的名冊按鈕：直接帶到該場次，返回回到原頁；已結束的場次也有', async t => {
+  for (const [sid, name] of [['S116-BUYUN', '116年進錢補運'], ['S116-DOU', '116年祈福燈斗'], ['DEMO-115', '115年祈福燈']]) {
+    await t.go('/session/' + sid); await t.p.getByRole('link', { name: '名冊', exact: true }).click(); await t.has('只列已繳費的人');
+    assert.equal(await t.p.getByLabel('場次').inputValue(), sid); await t.btn('‹ 返回'); await t.p.getByPlaceholder('找姓名或家庭').waitFor(); assert.equal(await t.p.locator('.hdr-title').innerText(), name); if (sid !== 'S116-DOU') await t.shot('reg-' + sid);
+  }
+});
 test('更新日誌：從「更多」打開，最上面是目前版本', async t => {
   const v = require('../package.json').version; await t.go('/more'); await t.p.getByRole('link', { name: '更新日誌' }).click();
   await t.has('目前版本'); assert.ok((await t.p.locator('section.card h2').first().innerText()).includes(v)); await t.btn('‹ 返回'); await t.has('加到手機主畫面'); await t.has('版本 ' + v + '（示範版）');
