@@ -207,7 +207,7 @@ test('登出：待上傳先提醒，登出後手機沒有信眾資料', async (t
 test('場次：同年度同活動，同名不能存，不同名先確認', async t => {
   const n = () => t.p.locator('main .list .row').count();
   await t.go('/sessions'); const n0 = await n();
-  await t.go('/session-edit/new'); await t.p.getByLabel('年度（民國）').fill('116'); await t.btn('儲存', true); await t.has('已經有「116年祈福燈」');
+  await t.go('/session-edit/new'); await t.p.getByRole('group', { name: '活動類型' }).waitFor(); await t.p.getByLabel('年度（民國）').fill('116'); await t.btn('儲存', true); await t.has('已經有「116年祈福燈」');
   await t.p.getByLabel('場次名稱').fill('116年祈福燈第二場'); await t.btn('儲存', true); await t.has('116 年已經有這個活動'); await t.dlg('取消');
   await t.btn('儲存', true); await t.dlg('確定新增'); await t.has('已儲存'); assert.equal(await n(), n0 + 1);
   await t.go('/session-edit/S116-LAMP'); await t.p.getByRole('button', { name: '已結束' }).click(); await t.btn('儲存', true); await t.has('已儲存');

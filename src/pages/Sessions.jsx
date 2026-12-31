@@ -78,8 +78,8 @@ function Form({ old }) {
       <Header title={old ? '修改場次' : '新增場次'} backTo="/sessions" />
       <main class="page">
         <NeedOnline what="場次設定" />
-        <div class="fld"><span class="lbl">活動</span><Chips label="活動" disabled={used > 0} options={TYPES} value={f.活動類型} onChange={t => base({ 活動類型: t, ...(old ? {} : copy(t)) })} /></div>
-        <Field label="年度（民國）" hint={used > 0 && `已有 ${used} 人報名，不能改活動和年度`}><input inputmode="numeric" disabled={used > 0} value={f.年度} onInput={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 3); e.target.value = v; base({ 年度: v }); }} /></Field>
+        <div class="fld"><span class="lbl">活動類型</span><Chips label="活動類型" disabled={used > 0} options={TYPES} value={f.活動類型} onChange={t => base({ 活動類型: t, ...(old ? {} : copy(t)) })} /></div>
+        <Field label="年度（民國）" hint={used > 0 && `已有 ${used} 人報名，不能改活動類型和年度`}><input inputmode="numeric" disabled={used > 0} value={f.年度} onInput={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 3); e.target.value = v; base({ 年度: v }); }} /></Field>
         <Field label="場次名稱"><input value={f.場次名稱} onInput={e => set({ 場次名稱: e.target.value })} /></Field>
         <div class="fld"><span class="lbl">狀態</span><Chips label="狀態" options={SESSION_STATUS} value={f.狀態} onChange={v => set({ 狀態: v })} /></div>
         <h2 class="sec">項目與價格</h2>
