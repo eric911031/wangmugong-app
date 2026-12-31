@@ -56,6 +56,12 @@ function Form({ old }) {
     const bad = f.項目.find(i => !i.項目名稱.trim() || (i.啟用 && !(+i.單價 > 0)));
     if (bad) return toast(bad.項目名稱.trim() ? `「${bad.項目名稱}」要填價格` : '請填項目名稱', 'err');
     if (f.狀態 === '開放報名' && !f.項目.some(i => i.啟用)) return toast('至少要有一個項目才能開放報名', 'err');
+    // 同年度、同活動已經有場次：同名不能存，不同名先確認
+    const name = f.場次名稱.trim(), same = data.場次.filter(s => s.場次ID !== f.場次ID && s.活動類型 === f.活動類型 && +s.年度 === +f.年度);
+    if (same.length && (!old || +old.年度 !== +f.年度 || old.活動類型 !== f.活動類型 || old.場次名稱 !== name)) {
+      if (same.some(s => s.場次名稱.trim() === name)) return toast(`已經有「${name}」。請改年度；同一年要再辦一場，請改場次名稱`, 'err', 6000);
+      if (!await ask({ title: `${+f.年度} 年已經有這個活動`, body: `已有場次：${same.map(s => s.場次名稱).join('、')}\n\n確定要再${old ? '改成' : '新增'}「${name}」嗎？報名時請注意不要選錯場次。`, ok: old ? '確定修改' : '確定新增' })) return;
+    }
     const changed = old ? f.項目.filter(i => { const o = old.項目.find(x => x.項目代碼 === i.項目代碼); return o && +o.單價 !== +i.單價; }) : [];
     if (used && changed.length && !await ask({ title: '調整價格？', body: `${changed.map(i => `${i.項目名稱}：${money(old.項目.find(x => x.項目代碼 === i.項目代碼).單價)} 改為 ${money(i.單價)}`).join('\n')}\n\n只影響之後的新報名，已報名的 ${used} 人金額不變。`, ok: '調整價格' })) return;
     const { 更新時間, 複製自, ...x } = f;
